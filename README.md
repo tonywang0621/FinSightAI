@@ -1,6 +1,6 @@
 # FinSight AI 銀行裁罰觀測站
 
-看到持股銀行被裁罰，想知道同樣的問題以前有沒有發生過？FinSight 整理金管會的公開裁處書，方便你追查一家銀行的紀錄，也能看看同業的情況。
+看到某家銀行被金管會裁罰，你可能會想：這家銀行以前也出過類似的問題嗎？FinSight 整理金管會的公開裁處書，讓你查歷年紀錄、比較同業，並回到官方公告核對原因。
 
 [開啟 FinSight 觀測站](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)（使用管理者提供的通行密碼）
 
@@ -10,7 +10,7 @@
 
 [閱讀這次產生的完整報告](docs/cooperative-bank-analysis.md) · [查看網站全頁截圖](docs/images/bank-case-comparison.png)
 
-## 研究銀行股時，可以怎麼用？
+## 從銀行裁罰紀錄可以查什麼？
 
 - **回看一家銀行的紀錄**
 
