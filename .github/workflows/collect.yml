@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect:
+    if: vars.FINSIGHT_SITE_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -17,5 +18,5 @@ jobs:
       - run: python3 -m pip install requests
       - run: python3 sync_cases.py rss
         env:
-          FINSIGHT_SITE_URL: https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site
+          FINSIGHT_SITE_URL: ${{ vars.FINSIGHT_SITE_URL }}
           CASE_SYNC_TOKEN: ${{ secrets.CASE_SYNC_TOKEN }}

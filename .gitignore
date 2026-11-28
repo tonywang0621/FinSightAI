@@ -31,3 +31,10 @@ Desktop.ini
 /reports/drafts/
 
 /public_site/dist/server/
+
+# 本機 Worker 開發環境
+/node_modules/
+/.wrangler/
+/.dev.vars
+/.dev.vars.*
+!/.dev.vars.example

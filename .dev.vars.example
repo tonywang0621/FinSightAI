@@ -1,0 +1,7 @@
+# 本機網頁登入密碼（自行設定）
+SITE_PASSWORD=
+# 產生 AI 報告時才需要
+GEMINI_API_KEY=
+GEMINI_MODEL=
+# 要從本機匯入案件時才需要，請設定獨立的隨機值
+CASE_SYNC_TOKEN=

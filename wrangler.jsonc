@@ -1,0 +1,13 @@
+{
+  "name": "finsight-local",
+  "main": "public_site/dist/server/index.js",
+  "compatibility_date": "2025-06-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "finsight-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "public_site/drizzle"
+    }
+  ]
+}

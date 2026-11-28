@@ -1,0 +1,10 @@
+{
+  "name": "finsight-local",
+  "private": true,
+  "scripts": {
+    "dev": "node public_site/build.mjs && wrangler d1 migrations apply DB --local && wrangler dev --local --ip 127.0.0.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

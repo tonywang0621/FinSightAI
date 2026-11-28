@@ -1,6 +1,32 @@
 # FinSight AI
 
-用台灣金管會的公開裁處書，查詢銀行裁罰案件、比較已知罰鍰，並下載附官方案件連結的分析報告。介面使用繁體中文，資料庫採 MySQL，AI 摘要採 Gemini。
+用台灣金管會的公開裁處書，查詢銀行裁罰案件、比較已知罰鍰，並下載附官方案件連結的分析報告。正式站以 D1 保存案件，Gemini 依使用者選取的案件產生報告。本機 Streamlit 工具另支援 MySQL。
+
+## 從 Git clone 啟動同款網站
+
+需要 Git、Node.js 22.12 以上與 npm。下列指令適用於 Ubuntu，在本機啟動與正式站相同的介面。第一次安裝套件需要網路。
+
+```bash
+git clone https://github.com/tonywang0621/FinSightAI.git
+cd FinSightAI
+npm ci
+cp .dev.vars.example .dev.vars
+```
+
+用文字編輯器開啟專案根目錄的 `.dev.vars`，在 `SITE_PASSWORD=` 後填自己的登入密碼。要使用 AI 報告時，再填自己的 `GEMINI_API_KEY` 與可使用的 `GEMINI_MODEL`。Windows PowerShell 的複製指令是 `Copy-Item .dev.vars.example .dev.vars`。
+
+```bash
+npm run dev
+```
+
+若出現套用本機資料表的提示，輸入 Y。在瀏覽器開啟 http://localhost:8787，以剛設定的密碼登入。第一次啟動使用 Git 內附的 **7 筆官方快照**；搜尋「合作金庫」可核對 2 件、合計 1,800 萬元。瀏覽、篩選和下載 CSV 可直接試用。用 Ctrl+C 停止，之後在同一目錄再執行 `npm run dev`。本機 D1 狀態保存在已被 Git 忽略的 `.wrangler/`。[Cloudflare 本機 D1 說明](https://developers.cloudflare.com/d1/best-practices/local-development/)
+
+### 接手完整歷史案件與排程
+
+1. 若接手既有服務，由管理者登入原站並另存 `/published.json` 作為交接當天的案件備份。Git clone 只包含展示快照。訪客工作階段及私人分析報告不包含在這份案件備份中。
+2. 匯入本機時，先在 `.dev.vars` 設定自己的 `CASE_SYNC_TOKEN` 並重新啟動。另一個終端機在專案目錄使用 Python 虛擬環境安裝 `python -m pip install requests`。設定環境變數 `FINSIGHT_SITE_URL=http://localhost:8787` 與相同的 `CASE_SYNC_TOKEN`（Ubuntu 用 `export`，PowerShell 用 `$env:名稱 = "值"`）。執行 `python sync_cases.py seed --backup "/path/to/published.json"`；只需要展示資料時可改用 `python sync_cases.py snapshot`。第一次初始化後，執行 `python sync_cases.py rss` 可手動檢查官方 RSS。匯入後重新整理網站，比對件數、日期與金額。
+3. 如需另建公開站，在自己的 Sites 帳號建立新專案，以其專案 ID 取代自己副本中 `public_site/.openai/hosting.json` 的原站 ID，保留 D1 綁定 `DB`。設定同名的四個伺服器環境值，再建置、發布 Worker（見下方部署說明）。把上一步的網址換成新站 HTTPS 網址及相對應的憑證，將案件備份匯入新站。正式交接原站則由既有管理者先授權。
+4. 自動排程需在接手方擁有管理權的 GitHub 儲存庫（例如 fork）啟用 Actions。在 Settings → Secrets and variables → Actions 設定 **Variable** `FINSIGHT_SITE_URL` 為自己的公開站網址，以及 **Secret** `CASE_SYNC_TOKEN` 為新站的同步憑證。先手動 Run workflow 驗證，再核對網站最近成功檢查時間。只在本機執行的使用者可以略過排程。
 
 ## 網站使用方式
 
@@ -8,11 +34,11 @@
 
 訪客先用管理者提供的通行密碼進入網站。首頁列出已發布批次的收錄期間、擷取日期與最近一次成功檢查金管會的結果。搜尋機構並選擇日期或違規類型後，可下載符合條件的 CSV。展開「查看原文」能閱讀裁處內容，點「公告」可回到金管會查證。
 
-「分析報告」提供每個已發布版本的固定連結與 Markdown 下載。新報告記錄實際模型；早期展示報告缺少模型識別碼，沿用原始資料並標示此限制。登入後可使用專案的 Gemini 分析自己的篩選結果。管理者在本機 Streamlit 更新 MySQL 資料及發布批次。[三人試用邀請與紀錄表](docs/visitor-trial.md)
+「本次登入的分析報告」列出目前工作階段產生的報告，可閱讀、下載與刪除。線上案件由 GitHub Actions 同步到 D1。[三人試用邀請與紀錄表](docs/visitor-trial.md)
 
 ## 通行密碼與 Gemini 分析
 
-開啟網站、輸入共用密碼後即可查案件與使用 Agent。搜尋「合作金庫」，確認按鈕顯示「用 Gemini 分析選取的 2 筆」，再送出分析。下載的 Markdown 對應送出當時的案件。FinSight 不設每日報告份數上限，Gemini 使用專案的金鑰與供應商配額。分析失敗時會在畫面顯示原因。
+開啟網站、輸入共用密碼後即可查案件與使用 Agent。搜尋「合作金庫」，核對分析按鈕顯示的選取件數後送出。下載的 Markdown 對應送出當時的案件。FinSight 不設每日報告份數上限，Gemini 使用專案的金鑰與供應商配額。分析失敗時會在畫面顯示原因。
 
 一次解鎖的工作階段最長七天。登出、逾期或管理者更換密碼後，需要再次輸入。使用者沒有個人帳號，分析結果依瀏覽器工作階段隔離，不會列入共用報告。請於離開前下載。
 
