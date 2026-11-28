@@ -17,7 +17,7 @@ def connection():
         connection_timeout=6, unix_socket=os.getenv("MYSQL_UNIX_SOCKET"), charset="utf8mb4", time_zone="+08:00")
     try:
         with conn.cursor() as cursor:
-            cursor.execute((ROOT / "schema.sql").read_text(encoding="utf-8"))
+            cursor.execute((ROOT / "database" / "mysql" / "schema.sql").read_text(encoding="utf-8"))
         yield conn
     finally:
         conn.close()
