@@ -14,6 +14,7 @@ let sessionId = null;
 let leaving = false;
 const authChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("finsight.session") : null;
 let privateMarkdown = "";
+let displayedReportId = null;
 const pendingRequests = new Map();
 const retryPrefix = "finsight.analysis.pending.";
 
@@ -280,14 +281,16 @@ async function generateReport(event) {
   status.textContent = `正在分析送出時選取的 ${rows.length} 筆案件…`;
   try {
     const slot = await requestSlot(sessionId, ids);
+    const reportId = reserveRequestId(slot);
     const response = await sessionFetch("/api/analysis", {
       method: "POST", cache: "no-store",
-      headers: {"Content-Type": "application/json", "Idempotency-Key": reserveRequestId(slot)},
+      headers: {"Content-Type": "application/json", "Idempotency-Key": reportId},
       body: JSON.stringify({caseIds: ids, version})
     });
     const result = await response.json();
     if (leaving) return;
     if (response.ok && typeof result.report === "string" && result.report.trim()) {
+      displayedReportId = reportId;
       showPrivateReport(result.report, rows);
       finishRequest(slot);
       void refreshReports();
@@ -328,6 +331,34 @@ function reportCard(report) {
 }
 
 let reportListRequest = 0;
+let listedIds = [];
+let clearing = false;
+async function clearReports() {
+  const ids = [...listedIds];
+  if (clearing || !ids.length || !window.confirm(`清除本次登入清單中的 ${ids.length} 份報告？清除後無法還原。`)) return;
+  clearing = true;
+  const button = byId("clear-reports");
+  button.disabled = true;
+  const status = byId("clear-status");
+  try {
+    const response = await sessionFetch("/api/reports", {method:"DELETE",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify(ids)});
+    if (!response.ok) throw new Error();
+    if (ids.includes(displayedReportId)) {
+      displayedReportId = null;
+      privateMarkdown = "";
+      byId("trial-body").replaceChildren();
+      byId("trial-output").hidden = true;
+      byId("analysis-status").textContent = "";
+    }
+    status.textContent = "已清除選定的歷史報告。";
+  } catch {
+    status.textContent = "無法確認清除結果，請檢查清單後重試。";
+  } finally {
+    clearing = false;
+    await refreshReports();
+  }
+}
 async function refreshReports() {
   const request = ++reportListRequest;
   const list = byId("report-list");
@@ -336,11 +367,16 @@ async function refreshReports() {
     if (!response.ok) throw new Error();
     const reports = await response.json();
     if (request !== reportListRequest || leaving) return;
+    listedIds = reports.map(report => report.id);
+    byId("clear-reports").disabled = clearing || !listedIds.length;
     list.replaceChildren(...(reports.length ? reports.map(reportCard) :
       [elem("p", "選取案件並完成 Gemini 分析後，報告會出現在這裡。", "empty")]));
   } catch {
-    if (request === reportListRequest && !leaving)
+    if (request === reportListRequest && !leaving) {
+      listedIds = [];
+      byId("clear-reports").disabled = true;
       list.textContent = "暫時無法載入報告清單，請重新整理。";
+    }
   }
 }
 
@@ -371,6 +407,7 @@ async function start() {
     });
     byId("download").addEventListener("click", downloadCsv);
     byId("trial-form").addEventListener("submit", generateReport);
+    byId("clear-reports").addEventListener("click", clearReports);
     byId("download-private").addEventListener("click", downloadPrivateReport);
     updateCases();
     byId("loading").hidden = true;

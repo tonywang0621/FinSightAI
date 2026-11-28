@@ -77,6 +77,15 @@ export async function handleAccess(request,env,assets,rows,analyze) {
     return accessJson({error:"請先輸入通行密碼。"},401);
   }
   if (path==="/api/session" && read) return accessJson({sessionId:session.sessionId});
+  if (request.method === "DELETE" && path === "/api/reports") {
+    const ids = await request.json().catch(() => null);
+    if (!Array.isArray(ids) || !ids.length || !ids.every(id => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))
+      return accessJson({error:"請重新載入報告清單。"},400);
+    await env.DB.prepare(`UPDATE session_analysis SET status=410,result='這份報告已清除。',case_snapshot=NULL
+      WHERE session_id=? AND status=200 AND request_id IN (SELECT value FROM json_each(?))`)
+      .bind(session.sessionId,JSON.stringify(ids)).run();
+    return accessJson({ok:true});
+  }
   if (read && path === "/api/reports") {
     const db = env.DB.withSession ? env.DB.withSession("first-primary") : env.DB;
     const {results} = await db.prepare(`SELECT request_id,finished_ms,model,
