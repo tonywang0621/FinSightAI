@@ -343,8 +343,9 @@ async function start() {
     showOverview(data);
     const categories = [...new Set(allCases.map((row) => row.violation_type).filter(Boolean))].sort();
     for (const kind of categories) byId("category").add(new Option(kind, kind));
-    byId("report-list").replaceChildren(...(data.reports.length
-      ? data.reports.map(reportCard) : [elem("p", "目前尚無已發布報告。", "empty")]));
+    const reports = data.reports.filter(report => report.mode !== "統計報告（未呼叫 AI）");
+    byId("report-list").replaceChildren(...(reports.length
+      ? reports.map(reportCard) : [elem("p", "目前尚無已發布報告。", "empty")]));
     byId("filters").addEventListener("input", updateCases);
     byId("filters").addEventListener("submit", (event) => event.preventDefault());
     byId("filters").addEventListener("reset", () => setTimeout(updateCases, 0));
