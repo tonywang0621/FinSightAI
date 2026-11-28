@@ -440,6 +440,12 @@ async function start() {
     });
     byId("toggle-results").addEventListener("click", () => setResultsExpanded(byId("case-results").hidden));
     byId("download").addEventListener("click", downloadCsv);
+    byId("toggle-analysis").addEventListener("click", event => {
+      const panel = byId("analysis-panel");
+      panel.hidden = !panel.hidden;
+      event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+      event.currentTarget.textContent = panel.hidden ? "展開分析區" : "收起分析區";
+    });
     byId("trial-form").addEventListener("submit", generateReport);
     byId("clear-reports").addEventListener("click", () =>
       clearReports([...listedIds], `全部清除本次登入清單中的 ${listedIds.length} 份報告？`));

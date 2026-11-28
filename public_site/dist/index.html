@@ -61,17 +61,22 @@
           <button id="toggle-results" class="reset" type="button" aria-controls="case-results" aria-expanded="true">收起搜尋結果</button>
         </div>
         <section class="trial" aria-labelledby="trial-title">
-          <h3 id="trial-title">分析選取的案件</h3>
-          <form id="trial-form">
-            <label><input type="checkbox" id="select-all"> 全選查詢結果</label>
-            <button class="download" id="analyze" type="submit" disabled>用 Gemini 分析選取的 0 筆</button>
-          </form>
-          <p id="analysis-status" role="status" aria-live="polite"></p>
-          <article id="trial-output" hidden aria-labelledby="trial-report-title">
-            <div class="section-heading"><h3 id="trial-report-title">我的分析報告</h3><button id="download-private" class="reset" type="button">下載 Markdown</button></div>
-            <p id="trial-scope"></p>
-            <div id="trial-body"></div>
-          </article>
+          <div class="results-heading">
+            <h3 id="trial-title">分析選取的案件</h3>
+            <button id="toggle-analysis" type="button" class="reset" aria-expanded="true" aria-controls="analysis-panel">收起分析區</button>
+          </div>
+          <div id="analysis-panel">
+            <form id="trial-form">
+              <label><input type="checkbox" id="select-all"> 全選查詢結果</label>
+              <button class="download" id="analyze" type="submit" disabled>用 Gemini 分析選取的 0 筆</button>
+            </form>
+            <p id="analysis-status" role="status" aria-live="polite"></p>
+            <article id="trial-output" hidden aria-labelledby="trial-report-title">
+              <div class="section-heading"><h3 id="trial-report-title">我的分析報告</h3><button id="download-private" class="reset" type="button">下載 Markdown</button></div>
+              <p id="trial-scope"></p>
+              <div id="trial-body"></div>
+            </article>
+          </div>
         </section>
         <div id="case-results">
           <div class="table-head" aria-hidden="true"><span>裁處日期</span><span>金融機構／案件</span><span>罰鍰（新臺幣）</span><span>官方公告</span></div>
