@@ -33,13 +33,13 @@ button:disabled { opacity: .5; cursor: default; }
 .brand-mark i:nth-child(3) { height: 22px; }
 nav { display: flex; gap: 28px; }
 nav a { color: #e5f0e7; text-decoration: none; font-size: .9rem; }
-nav a:hover, .source-link:hover span { text-decoration: underline; }
+nav a:hover { text-decoration: underline; }
 .intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin: 48px 0 26px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(2.1rem,4.4vw,3.85rem); font-weight: 750; letter-spacing: -.05em; line-height: 1.15; }
 .intro p { margin-top: 12px; color: var(--muted); }
-.source-link { color: var(--muted); text-decoration: none; font-size: .8rem; white-space: nowrap; }
-.source-link span { display: block; font-size: .94rem; color: var(--teal); font-weight: 650; }
+.source-note { display: block; margin-top: 6px; color: var(--muted); }
+.source-note a { color: var(--teal); }
 .overview { display: grid; grid-template-columns: 2.05fr .85fr .85fr 1.25fr; background: var(--pale); border-block: 1px solid var(--line); padding: 20px 0; }
 .overview > div { padding: 0 22px; }
 .overview > div + div { border-left: 1px solid #bacbc2; }
@@ -95,7 +95,6 @@ footer span { font-weight: 650; }
   .mast { min-height: 54px; }
   nav { gap: 16px; }
   .intro { display: block; margin: 30px 0 16px; }
-  .source-link { display: inline-flex; align-items: baseline; gap: 8px; margin-top: 10px; }
   .intro p { font-size: .9rem; }
   .overview { grid-template-columns: 1fr 1fr; gap: 10px 0; padding-block: 12px; }
   .overview .coverage { grid-column: 1 / -1; }
