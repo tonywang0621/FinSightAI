@@ -60,7 +60,8 @@ h2 { font-size: clamp(1.35rem, 2.3vw, 1.8rem); letter-spacing: -.04em; }
 label { display: grid; gap: 5px; min-width: 0; font-size: .83rem; font-weight: 650; }
 input, select { width: 100%; min-width: 0; font-size: .9rem; background: #fff; border: 1px solid #9cafa5; border-radius: 4px; padding: 8px; color: var(--ink); min-height: 40px; }
 .reset { background: transparent; border: none; font-size: .84rem; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; color: var(--teal); }
-#result-summary { margin: 14px 0 9px; font-size: .94rem; }
+.results-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 14px 0 9px; }
+#result-summary { font-size: .94rem; }
 .table-head, .case-line { display: grid; grid-template-columns: 120px minmax(0, 1fr) 145px 90px; gap: 16px; align-items: start; }
 .table-head { border-block: 1px solid var(--line); background: var(--pale); padding: 8px 12px; font-size: .8rem; color: var(--muted); }
 .table-head span:nth-child(3), .amount { text-align: right; }

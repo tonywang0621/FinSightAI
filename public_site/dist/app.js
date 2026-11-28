@@ -409,6 +409,12 @@ async function start() {
       for (const box of byId("case-list").querySelectorAll("input")) box.checked = event.target.checked;
       updateAnalyzeButton();
     });
+    byId("toggle-results").addEventListener("click", event => {
+      const results = byId("case-results");
+      results.hidden = !results.hidden;
+      event.currentTarget.setAttribute("aria-expanded", String(!results.hidden));
+      event.currentTarget.textContent = results.hidden ? "展開搜尋結果" : "收起搜尋結果";
+    });
     byId("download").addEventListener("click", downloadCsv);
     byId("trial-form").addEventListener("submit", generateReport);
     byId("clear-reports").addEventListener("click", () =>
