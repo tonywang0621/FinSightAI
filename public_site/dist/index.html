@@ -56,10 +56,6 @@
           <label>結束裁處日期<input type="date" id="until"></label>
           <button type="reset" class="reset">清除篩選</button>
         </form>
-        <div class="results-heading">
-          <div id="result-summary" aria-live="polite"></div>
-          <button id="toggle-results" class="reset" type="button" aria-controls="case-results" aria-expanded="true">收起搜尋結果</button>
-        </div>
         <section class="trial" aria-labelledby="trial-title">
           <div class="results-heading">
             <h3 id="trial-title">分析選取的案件</h3>
@@ -78,6 +74,10 @@
             </article>
           </div>
         </section>
+        <div class="results-heading">
+          <div id="result-summary" aria-live="polite"></div>
+          <button id="toggle-results" class="reset" type="button" aria-controls="case-results" aria-expanded="true">收起搜尋結果</button>
+        </div>
         <div id="case-results">
           <div class="table-head" aria-hidden="true"><span>裁處日期</span><span>金融機構／案件</span><span>罰鍰（新臺幣）</span><span>官方公告</span></div>
           <div id="case-list"></div>
