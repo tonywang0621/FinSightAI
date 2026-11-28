@@ -1,42 +1,20 @@
-// 訪客分析只使用目前發布的資料。D1 的單一 INSERT 決定誰能呼叫模型。
-const PERSONAL = 3;
-const SITE = 9;
 const UUID = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 const HEADERS = {"content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff"};
 const reply = (status, data) => new Response(JSON.stringify(data), {status, headers: HEADERS});
-const fail = (status, error, quota = {}) => reply(status, {error, ...quota});
-const taipeiDay = (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+const fail = (status, error) => reply(status, {error});
 
-async function findSlot(code, config) {
-  const slots = JSON.parse(config);
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
-  const hash = Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, "0")).join("");
-  return ["A", "B", "C"].find(slot => slots[slot] === hash);
-}
-
-async function balance(db, slot, now) {
-  const row = await db.prepare(`SELECT COUNT(*) AS siteUsed,
-    COUNT(CASE WHEN slot = ? THEN 1 END) AS personalUsed
-    FROM visitor_analysis WHERE quota_day = ? AND charged = 1`).bind(slot, taipeiDay(now)).first();
-  return {remaining: PERSONAL - row.personalUsed, siteRemaining: SITE - row.siteUsed};
-}
-
-function cached(row, selection, quota, now) {
-  if (row.case_ids !== selection) return fail(409, "這個請求編號已使用，請重新確認案件範圍。", quota);
-  if (row.status === 200) return reply(200, {report: row.result, ...quota});
+function cached(row, selection) {
+  if (row.case_ids !== selection) return fail(409, "此請求編號已用於其他案件。請重新選取案件。");
+  if (row.status === 200) return reply(200, {report: row.result});
   if (row.status === 202) {
-    const stale = now - row.started_ms > 100000;
-    return fail(409, stale ? "先前的處理未能確認結果，該次額度已保留。" : "此請求正在處理中，該次額度已保留。", quota);
+    return fail(409, Date.now() - row.started_ms > 100000
+      ? "前次請求結果未確認，請重新產生分析。"
+      : "分析進行中，請稍後再查詢。");
   }
-  return fail(row.status, row.result, quota);
+  return fail(row.status, row.result);
 }
 
-class ProviderError extends Error {
-  constructor(message, charged = 1) {
-    super(message);
-    this.charged = charged;
-  }
-}
+class ProviderError extends Error {}
 
 async function generate(env, rows, now) {
   const facts = rows.map(({case_id, penalty_date, institution, title, fine_amount, violation_type}) =>
@@ -56,42 +34,55 @@ async function generate(env, rows, now) {
     })
   });
   if (!answer.ok) {
-    if ([400,401,403,404,429].includes(answer.status)) throw new ProviderError("Gemini 拒絕這次請求，該次試用額度已退回。", 0);
-    throw new ProviderError("Gemini 未確認完成分析，該次額度已保留。");
+    const reasons = {
+      400: "Gemini 無法接受此分析格式，請聯絡管理者。",
+      401: "Gemini 驗證失敗，請聯絡管理者檢查金鑰。",
+      403: "專案無法使用此 Gemini 模型，請聯絡管理者。",
+      404: "設定的 Gemini 模型無法使用，請聯絡管理者。",
+      429: "Gemini 專案已達配額或流量限制，請稍後再試或聯絡管理者。",
+      503: "Gemini 暫時無法提供服務，請稍後再試。"
+    };
+    throw new ProviderError(reasons[answer.status] || "Gemini 未能完成分析，請稍後再試。");
   }
   const data = await answer.json();
   const parts = data.candidates?.[0]?.content?.parts || [];
-  const notes = JSON.parse(parts.filter(p => !p.thought).map(p => p.text || "").join(""));
-  if (!["summary","issues","limitations"].every(k => typeof notes[k] === "string" && notes[k].trim())) {
-    throw new ProviderError("Gemini 回傳的報告不完整，該次額度已保留。");
+  let notes;
+  try {
+    notes = JSON.parse(parts.filter(p => !p.thought).map(p => p.text || "").join(""));
+  } catch {
+    throw new ProviderError("Gemini 回傳格式不完整，請重新產生分析。");
+  }
+  if (!["summary","issues","limitations"].every(k => typeof notes?.[k] === "string" && notes[k].trim())) {
+    throw new ProviderError("Gemini 回傳的摘要不足，請重新產生分析。");
   }
   const money = n => n.toLocaleString("zh-TW") + " 元";
   const officials = rows.map(r => "- [" + r.institution + "・" + (r.penalty_date || "日期未提供") + "・" + r.case_id + "](" + r.source_url + ")　" +
     (Number.isSafeInteger(r.fine_amount) ? money(r.fine_amount) : "金額未提供"));
-  return ["# 訪客銀行裁罰分析", "生成時間：" + new Date(now).toISOString() + "（UTC）",
-    "使用模型：" + (data.modelVersion || env.GEMINI_MODEL), "裁處期間：" + range,
+  const model = data.modelVersion || env.GEMINI_MODEL;
+  const report = ["# 銀行裁罰分析", "生成時間：" + new Date(now).toISOString() + "（UTC）",
+    "使用模型：" + model, "裁處期間：" + range,
     "本次範圍：" + [...new Set(rows.map(r => r.institution))].join("、") + "，共 " + rows.length + " 件",
     "已知罰鍰合計：" + (known.length ? money(amount) : "未提供") + "（金額已知 " + known.length + " 件）",
     "## 摘要", notes.summary, "## 法遵議題", notes.issues, "## 資料限制", notes.limitations,
     "## 本次案件與官方公告", officials.join("\n")].join("\n\n");
+  return {report, model, tokens: data.usageMetadata?.totalTokenCount ?? null};
 }
 
-export async function handleAnalysis(request, env, cases) {
+// 伺服器路由驗證密碼解鎖的工作階段後才傳入 session。
+export async function handleAnalysis(request, env, cases, session) {
+  if (!session?.sessionId) return fail(401, "請先輸入密碼解鎖 FinSight。");
   try {
-    return await analyze(request, env, cases);
+    return await analyze(request, env, cases, session.sessionId);
   } catch {
     return fail(503, "分析服務暫時無法確認結果。請保留原請求編號再查詢。");
   }
 }
 
-async function analyze(request, env, cases) {
+async function analyze(request, env, cases, sessionId) {
   if (request.method !== "POST") return fail(405, "請使用分析表單送出請求。");
   if (!request.headers.get("content-type")?.startsWith("application/json")) return fail(415, "請求格式須為 JSON。");
   const requestId = request.headers.get("Idempotency-Key");
   if (!UUID.test(requestId || "")) return fail(400, "請求缺少有效的請求編號。");
-  if (!env.INVITE_HASHES || !env.DB || !env.GEMINI_API_KEY || !/^[\w.-]+$/.test(env.GEMINI_MODEL || "")) {
-    return fail(503, "訪客分析尚未完成服務設定。");
-  }
   let body;
   try {
     if (Number(request.headers.get("content-length")) > 64000) return fail(413, "請求過大。");
@@ -99,49 +90,40 @@ async function analyze(request, env, cases) {
     if (raw.length > 64000) return fail(413, "請求過大。");
     body = JSON.parse(raw);
   } catch {return fail(400, "請求格式有誤。");}
-  const code = body?.inviteCode;
-  if (typeof code !== "string" || !code.trim() || code.length > 256) return fail(403, "請輸入有效的邀請碼。");
-  const slot = await findSlot(code.trim(), env.INVITE_HASHES);
-  if (!slot) return fail(403, "邀請碼無效或已停用。");
-  const now = Date.now();
-  const db = env.DB.withSession ? env.DB.withSession("first-primary") : env.DB;
-  const ids = body.caseIds;
+  const ids = body?.caseIds;
   if (!Array.isArray(ids) || !ids.length || !ids.every(s => typeof s === "string" && s.length <= 80)) {
-    return fail(400, "請選取有效案件。", await balance(db, slot, now));
+    return fail(400, "請選取有效案件。");
   }
+  const db = env.DB.withSession ? env.DB.withSession("first-primary") : env.DB;
   const selected = [...new Set(ids)].sort();
   const selection = JSON.stringify(selected);
-  const lookup = db.prepare("SELECT * FROM visitor_analysis WHERE slot=? AND request_id=?").bind(slot, requestId);
+  const lookup = db.prepare("SELECT * FROM session_analysis WHERE session_id=? AND request_id=?").bind(sessionId, requestId);
   const prior = await lookup.first();
-  if (prior) return cached(prior, selection, await balance(db, slot, now), now);
+  if (prior) return cached(prior, selection);
   const index = new Map(cases.map(r => [r.case_id,r]));
-  if (selected.some(id => !index.has(id))) return fail(400, "案件清單已變更，請重新篩選。", await balance(db, slot, now));
-  const day = taipeiDay(now);
-  const reserved = await db.prepare(`INSERT INTO visitor_analysis(slot,request_id,case_ids,quota_day,started_ms)
-    SELECT ?,?,?,?,? WHERE
-    (SELECT COUNT(*) FROM visitor_analysis WHERE quota_day=? AND slot=? AND charged=1) < ?
-    AND (SELECT COUNT(*) FROM visitor_analysis WHERE quota_day=? AND charged=1) < ?
-    ON CONFLICT(slot,request_id) DO NOTHING`).bind(slot,requestId,selection,day,now,day,slot,PERSONAL,day,SITE).run();
-  if (!reserved.meta.changes) {
-    const existing = await lookup.first();
-    const quota = await balance(db, slot, Date.now());
-    if (existing) return cached(existing, selection, quota, Date.now());
-    return fail(429, quota.siteRemaining === 0 ? "全站今日試用額度已用完。" : "此邀請碼今日額度已用完。", quota);
+  if (selected.some(id => !index.has(id))) return fail(400, "案件清單已變更，請重新篩選。");
+  if (!env.GEMINI_API_KEY || !/^[\w.-]+$/.test(env.GEMINI_MODEL || "")) {
+    return fail(503, "Gemini 尚未完成服務設定，請聯絡管理者。");
   }
-  let result, status = 200, charged = 1;
+  const started = Date.now();
+  // 唯一鍵原子登記請求；只有新增成功的請求可呼叫模型。
+  const reserved = await db.prepare(`INSERT INTO session_analysis(session_id,request_id,case_ids,started_ms,model)
+    VALUES(?,?,?,?,?) ON CONFLICT(session_id,request_id) DO NOTHING`)
+    .bind(sessionId, requestId, selection, started, env.GEMINI_MODEL).run();
+  if (!reserved.meta.changes) return cached(await lookup.first(), selection);
+  let result, status = 200, model = env.GEMINI_MODEL, tokens = null;
   try {
-    result = await generate(env, selected.map(id => index.get(id)), Date.now());
+    const output = await generate(env, selected.map(id => index.get(id)), started);
+    result = output.report;
+    model = output.model;
+    tokens = output.tokens;
   } catch (error) {
     status = 502;
-    if (error instanceof ProviderError) {
-      result = error.message;
-      charged = error.charged;
-    } else {
-      result = "模型逾時或未回傳完整結果，該次額度已保留。";
-    }
+    if (error instanceof ProviderError) result = error.message;
+    else if (error.name === "TimeoutError" || error.name === "AbortError") result = "Gemini 回應逾時，請稍後重新產生分析。";
+    else result = "無法取得 Gemini 回應，請稍後重新產生分析。";
   }
-  await db.prepare("UPDATE visitor_analysis SET status=?,result=?,charged=? WHERE slot=? AND request_id=?")
-    .bind(status,result,charged,slot,requestId).run();
-  const quota = await balance(db, slot, Date.now());
-  return status === 200 ? reply(200,{report: result,...quota}) : fail(status,result,quota);
+  await db.prepare(`UPDATE session_analysis SET status=?,result=?,model=?,total_tokens=?,finished_ms=?
+    WHERE session_id=? AND request_id=?`).bind(status,result,model,tokens,Date.now(),sessionId,requestId).run();
+  return status === 200 ? reply(200, {report: result}) : fail(status, result);
 }

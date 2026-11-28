@@ -14,7 +14,7 @@
   <header class="topbar">
     <div class="wrap mast">
       <a class="brand" href="./" aria-label="FinSight AI 首頁"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>FinSight <span>AI</span></a>
-      <nav aria-label="網站導覽"><a href="#cases">案件查詢</a><a href="#reports">分析報告</a></nav>
+      <nav aria-label="網站導覽"><a href="#cases">案件查詢</a><a href="#reports">分析報告</a><button type="button" id="logout">登出</button></nav>
     </div>
   </header>
   <main id="main" class="wrap">
@@ -45,14 +45,12 @@
         <div id="result-summary" aria-live="polite"></div>
         <section class="trial" aria-labelledby="trial-title">
           <h3 id="trial-title">用 Gemini 分析篩選結果</h3>
-          <p id="trial-policy">每組邀請碼每天可生成 3 份，全站每天 9 份，台北時間午夜重置。按下分析後才會使用額度。</p>
           <form id="trial-form">
-            <label for="invite-code">邀請碼<input id="invite-code" type="password" autocomplete="off" spellcheck="false" required maxlength="160"></label>
             <button class="download" id="analyze" type="submit" disabled>用 Gemini 分析這 0 筆</button>
           </form>
           <p id="analysis-status" role="status" aria-live="polite"></p>
           <article id="trial-output" hidden aria-labelledby="trial-report-title">
-            <div class="section-heading"><h3 id="trial-report-title">我的試用報告</h3><button id="download-private" class="reset" type="button">下載 Markdown</button></div>
+            <div class="section-heading"><h3 id="trial-report-title">我的分析報告</h3><button id="download-private" class="reset" type="button">下載 Markdown</button></div>
             <p id="trial-scope"></p>
             <div id="trial-body"></div>
           </article>

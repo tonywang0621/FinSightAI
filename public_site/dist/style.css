@@ -117,12 +117,15 @@ footer span { font-weight: 650; }
 
 .trial { margin: 12px 0 18px; padding: 18px; border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: 5px; background: white; }
 .trial h3 { margin: 0; font-size: 1.06rem; }
-#trial-policy, #trial-scope { margin-top: 5px; color: var(--muted); font-size: .85rem; }
+#trial-scope { margin-top: 5px; color: var(--muted); font-size: .85rem; }
 #trial-form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-#trial-form input { max-width: 220px; }
 #trial-form button { min-height: 40px; }
 #analysis-status:not(:empty) { margin-top: 10px; }
 #trial-output { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #trial-output .section-heading { margin: 0; }
 #trial-body h4 { margin: .9em 0 .25em; }
 #trial-body p { margin: .25em 0; white-space: pre-wrap; }
+
+#logout { color: #e5f0e7; border: 0; background: transparent; padding: 0; font-size: .9rem; }
+#logout:hover { text-decoration: underline; }
+nav { align-items: center; }

@@ -10,30 +10,13 @@ const assets = {};
 for (const name of names) assets["/" + name] = await readFile(new URL(name, base), "utf8");
 
 const source = await readFile(new URL("./worker.mjs", import.meta.url), "utf8");
+const access = await readFile(new URL("./access.mjs", import.meta.url), "utf8");
 const routes = `
-const publicFiles = ${JSON.stringify(assets)};
-const publishedCases = JSON.parse(publicFiles["/published.json"]).cases;
-const contentTypes = {html:"text/html",js:"text/javascript",css:"text/css",json:"application/json",md:"text/markdown"};
-export default {
-  async fetch(request, env) {
-    const path = new URL(request.url).pathname;
-    if (path === "/api/analysis") {
-      try {
-        return await handleAnalysis(request, env, publishedCases);
-      } catch {
-        return Response.json({error:"服務暫時無法完成要求。請稍後以相同請求重試。"},
-          {status:503, headers:{"Cache-Control":"no-store"}});
-      }
-    }
-    if (request.method !== "GET" && request.method !== "HEAD") return new Response(null,{status:405});
-    const file = path === "/" ? "/index.html" : path;
-    if (!Object.hasOwn(publicFiles,file)) return new Response(null,{status:404});
-    return new Response(request.method === "HEAD" ? null : publicFiles[file], {
-      headers:{"Content-Type":contentTypes[file.split(".").pop()] + "; charset=utf-8",
-               "X-Content-Type-Options":"nosniff","Cache-Control":"no-cache"}
-    });
-  }
-};
-`;
+const files = ${JSON.stringify(assets)};
+const caseRows = JSON.parse(files["/published.json"]).cases;
+export default {async fetch(request, env) {
+  try { return await handleAccess(request,env,files,caseRows,handleAnalysis); }
+  catch { return Response.json({error:"服務暫時無法完成請求，請稍後重試。"},{status:503,headers:{"Cache-Control":"private, no-store"}}); }
+}};`;
 await mkdir(new URL("server/", base), {recursive:true});
-await writeFile(new URL("server/index.js", base), source + "\n" + routes);
+await writeFile(new URL("server/index.js", base), source + "\n" + access + "\n" + routes);

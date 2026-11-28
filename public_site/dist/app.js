@@ -8,6 +8,9 @@ const money = (value) => number.format(value) + " 元";
 let allCases = [];
 let visibleCases = [];
 let sending = false;
+let sessionId = null;
+let leaving = false;
+const authChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("finsight.session") : null;
 let privateMarkdown = "";
 const pendingRequests = new Map();
 const retryPrefix = "finsight.analysis.pending.";
@@ -151,7 +154,7 @@ function downloadCsv() {
 
 function updateAnalyzeButton() {
   const button = byId("analyze");
-  button.disabled = sending || !visibleCases.length;
+  button.disabled = !sessionId || sending || !visibleCases.length;
   button.textContent = sending ? "分析執行中…" : `用 Gemini 分析這 ${visibleCases.length} 筆`;
 }
 
@@ -191,15 +194,15 @@ function downloadPrivateReport() {
   const url = URL.createObjectURL(new Blob([privateMarkdown], {type: "text/markdown;charset=utf-8"}));
   const a = elem("a");
   a.href = url;
-  a.download = "finsight-trial-report.md";
+  a.download = "finsight-analysis.md";
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function requestSlot(code, ids) {
-  const raw = new TextEncoder().encode(JSON.stringify([code, ids]));
+async function requestSlot(session, ids) {
+  const raw = new TextEncoder().encode(JSON.stringify([session, ids]));
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
   return retryPrefix + Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -218,53 +221,73 @@ function finishRequest(slot) {
   try { sessionStorage.removeItem(slot); } catch { /* 瀏覽器儲存空間不可用。 */ }
 }
 
-function quotaText(result) {
-  if (!Number.isInteger(result.remaining) || !Number.isInteger(result.siteRemaining)) return "";
-  return ` 今日邀請碼剩餘 ${result.remaining} 份，全站剩餘 ${result.siteRemaining} 份。`;
+function reloadPage() {
+  leaving = true;
+  privateMarkdown = "";
+  byId("trial-body").replaceChildren();
+  byId("content").hidden = true;
+  location.reload();
+}
+
+async function sessionFetch(path, options = {}) {
+  const response = await fetch(path, {cache: "no-store", ...options});
+  if (response.status === 401) {
+    reloadPage();
+    throw new Error("登入已過期");
+  }
+  return response;
+}
+
+async function logout() {
+  const button = byId("logout");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/logout", {method: "POST", cache: "no-store", headers: {"Content-Type": "application/json"}, body: "{}"});
+    if (!response.ok && response.status !== 401) throw new Error();
+    authChannel?.postMessage("logout");
+    reloadPage();
+  } catch {
+    byId("loading").textContent = "無法登出，請再試一次。";
+    byId("loading").hidden = false;
+    button.disabled = false;
+  }
 }
 
 async function generateReport(event) {
   event.preventDefault();
-  if (sending || !visibleCases.length) return;
-  const code = byId("invite-code").value.trim();
+  if (!sessionId || sending || !visibleCases.length) return;
   const status = byId("analysis-status");
-  if (!code) {
-    status.textContent = "請輸入邀請碼。";
-    byId("invite-code").focus();
-    return;
-  }
   const rows = [...visibleCases];
   const ids = rows.map(row => row.case_id).sort();
   sending = true;
-  byId("invite-code").disabled = true;
   updateAnalyzeButton();
   status.textContent = `正在分析送出時選取的 ${rows.length} 筆案件…`;
   try {
-    const slot = await requestSlot(code, ids);
-    const response = await fetch("/api/analysis", {
+    const slot = await requestSlot(sessionId, ids);
+    const response = await sessionFetch("/api/analysis", {
       method: "POST", cache: "no-store",
       headers: {"Content-Type": "application/json", "Idempotency-Key": reserveRequestId(slot)},
-      body: JSON.stringify({inviteCode: code, caseIds: ids})
+      body: JSON.stringify({caseIds: ids})
     });
     const result = await response.json();
+    if (leaving) return;
     if (response.ok && typeof result.report === "string" && result.report.trim()) {
       showPrivateReport(result.report, rows);
       finishRequest(slot);
-      status.textContent = "報告已完成，可於下方閱讀及下載。" + quotaText(result);
+      status.textContent = "報告已完成，可於下方閱讀及下載。";
     } else if (typeof result.error === "string") {
       // 服務端返回終態後可發起新請求；處理中則重用原識別碼。
       const unresolved = response.status === 409 || response.status === 202 ||
         (response.status >= 500 && response.status !== 502);
       if (!unresolved) finishRequest(slot);
-      status.textContent = result.error + quotaText(result);
+      status.textContent = result.error;
     } else {
       throw new Error("未確認請求結果");
     }
   } catch {
-    status.textContent = "尚未收到可確認的結果。以相同邀請碼與案件再次按下分析，可查詢原請求。";
+    status.textContent = "尚未收到可確認的結果。在此分頁以相同案件再次按下分析，可查詢原請求。";
   } finally {
     sending = false;
-    byId("invite-code").disabled = false;
     updateAnalyzeButton();
   }
 }
@@ -290,7 +313,12 @@ function reportCard(report, index) {
 
 async function start() {
   try {
-    const response = await fetch("./published.json", {cache: "no-cache"});
+    const sessionResponse = await sessionFetch("/api/session");
+    if (!sessionResponse.ok) throw new Error("無法取得登入狀態");
+    const session = await sessionResponse.json();
+    sessionId = session.sessionId;
+    if (!sessionId) throw new Error("缺少登入資訊");
+    const response = await sessionFetch("./published.json");
     if (!response.ok) throw new Error("讀取失敗");
     const data = await response.json();
     allCases = [...data.cases].sort((a, b) =>
@@ -313,4 +341,10 @@ async function start() {
     byId("loading").textContent = "無法載入已發布資料，請重新整理頁面。";
   }
 }
+byId("logout").addEventListener("click", logout);
+if (authChannel) authChannel.onmessage = (event) => {
+  if (event.data === "logout") reloadPage();
+};
+window.addEventListener("pagehide", () => { byId("content").hidden = true; });
+window.addEventListener("pageshow", (event) => { if (event.persisted) reloadPage(); });
 start();
