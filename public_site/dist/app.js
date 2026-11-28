@@ -7,6 +7,8 @@ const validAmount = (row) => row.fine_amount !== null && row.fine_amount !== und
 const money = (value) => number.format(value) + " 元";
 let allCases = [];
 let visibleCases = [];
+let selectedIds = new Set();
+let version;
 let sending = false;
 let sessionId = null;
 let leaving = false;
@@ -69,7 +71,7 @@ function showOverview(data) {
   byId("fine-total").textContent = stats.known ? money(stats.total) : "未提供";
   const batch = data.batch;
   let caption = "目前批次：" + batch.label;
-  if (batch.captured_at) caption += " ｜ 擷取日期：" + localTime(batch.captured_at);
+  if (batch.captured_at) caption += " ｜ 網站資料更新：" + localTime(batch.captured_at);
   const changes = allCases.map((row) => row.updated_at).filter(Boolean).sort();
   if (changes.length) caption += " ｜ 最近案件異動：" + localTime(changes[changes.length - 1]);
   byId("batch").textContent = caption;
@@ -102,7 +104,16 @@ function renderCase(row) {
   panel.append(elem("h3", row.title || "裁處原文"), elem("p", row.description || "未提供原文", "description"),
     elem("p", "案件編號 " + row.case_id + " ｜ 官方分類代碼 " + (row.official_category || "未提供"), "detail-meta"));
   details.append(elem("summary", (row.violation_type || "未分類") + " · 查看原文"), panel);
-  info.append(elem("span", row.institution || "機構未提供", "bank"), details);
+  const box = elem("input");
+  box.type = "checkbox";
+  box.checked = selectedIds.has(row.case_id);
+  box.setAttribute("aria-label", "選取 " + row.institution + " 案件 " + row.case_id);
+  box.addEventListener("change", () => {
+    if (box.checked) selectedIds.add(row.case_id);
+    else selectedIds.delete(row.case_id);
+    updateAnalyzeButton();
+  });
+  info.append(box,elem("span", row.institution || "機構未提供", "bank"), details);
   line.append(time, info, elem("span", validAmount(row) ? money(row.fine_amount) : "金額未提供", "amount"),
     officialLink(row.source_url));
   article.append(line);
@@ -122,6 +133,7 @@ function updateCases() {
     (!from || (row.penalty_date && row.penalty_date >= from)) &&
     (!until || (row.penalty_date && row.penalty_date <= until))
   );
+  selectedIds = new Set(visibleCases.map(row => row.case_id));
   const stats = totals(visibleCases);
   const value = stats.known ? money(stats.total) : "無已知金額";
   byId("result-summary").textContent = invalidRange ? "請將起始裁處日期設為結束日期以前或同一天。" :
@@ -154,8 +166,12 @@ function downloadCsv() {
 
 function updateAnalyzeButton() {
   const button = byId("analyze");
-  button.disabled = !sessionId || sending || !visibleCases.length;
-  button.textContent = sending ? "分析執行中…" : `用 Gemini 分析這 ${visibleCases.length} 筆`;
+  const all = byId("select-all");
+  all.checked = !!visibleCases.length && selectedIds.size === visibleCases.length;
+  all.indeterminate = selectedIds.size > 0 && !all.checked;
+  all.disabled = !visibleCases.length;
+  button.disabled = !sessionId || sending || !selectedIds.size;
+  button.textContent = sending ? "分析執行中…" : `用 Gemini 分析選取的 ${selectedIds.size} 筆`;
 }
 
 function showPrivateReport(markdown, rows) {
@@ -202,7 +218,7 @@ function downloadPrivateReport() {
 }
 
 async function requestSlot(session, ids) {
-  const raw = new TextEncoder().encode(JSON.stringify([session, ids]));
+  const raw = new TextEncoder().encode(JSON.stringify([session, version, ids]));
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
   return retryPrefix + Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -255,9 +271,9 @@ async function logout() {
 
 async function generateReport(event) {
   event.preventDefault();
-  if (!sessionId || sending || !visibleCases.length) return;
+  if (!sessionId || sending || !selectedIds.size) return;
   const status = byId("analysis-status");
-  const rows = [...visibleCases];
+  const rows = visibleCases.filter(row => selectedIds.has(row.case_id));
   const ids = rows.map(row => row.case_id).sort();
   sending = true;
   updateAnalyzeButton();
@@ -267,7 +283,7 @@ async function generateReport(event) {
     const response = await sessionFetch("/api/analysis", {
       method: "POST", cache: "no-store",
       headers: {"Content-Type": "application/json", "Idempotency-Key": reserveRequestId(slot)},
-      body: JSON.stringify({caseIds: ids})
+      body: JSON.stringify({caseIds: ids, version})
     });
     const result = await response.json();
     if (leaving) return;
@@ -321,6 +337,7 @@ async function start() {
     const response = await sessionFetch("./published.json");
     if (!response.ok) throw new Error("讀取失敗");
     const data = await response.json();
+    version = data.version;
     allCases = [...data.cases].sort((a, b) =>
       (b.penalty_date || "").localeCompare(a.penalty_date || "") || String(b.case_id).localeCompare(String(a.case_id)));
     showOverview(data);
@@ -331,6 +348,11 @@ async function start() {
     byId("filters").addEventListener("input", updateCases);
     byId("filters").addEventListener("submit", (event) => event.preventDefault());
     byId("filters").addEventListener("reset", () => setTimeout(updateCases, 0));
+    byId("select-all").addEventListener("change", event => {
+      selectedIds = new Set(event.target.checked ? visibleCases.map(row => row.case_id) : []);
+      for (const box of byId("case-list").querySelectorAll("input")) box.checked = event.target.checked;
+      updateAnalyzeButton();
+    });
     byId("download").addEventListener("click", downloadCsv);
     byId("trial-form").addEventListener("submit", generateReport);
     byId("download-private").addEventListener("click", downloadPrivateReport);

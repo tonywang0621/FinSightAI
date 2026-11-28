@@ -77,6 +77,11 @@ export async function handleAccess(request,env,assets,rows,analyze) {
     return accessJson({error:"請先輸入通行密碼。"},401);
   }
   if (path==="/api/session" && read) return accessJson({sessionId:session.sessionId});
+  if (typeof rows === "function" && (path === "/api/analysis" || path === "/published.json" && read)) {
+    const data = await rows();
+    if (path === "/published.json") return accessJson(data);
+    return analyze(request,env,data.cases,{...session,version:data.version});
+  }
   if (path==="/api/analysis") return analyze(request,env,rows,session);
   if (!read) return accessJson({error:"不支援此操作。"},405);
   const file=path==="/"?"/index.html":path;

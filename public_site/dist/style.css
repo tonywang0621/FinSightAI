@@ -129,3 +129,5 @@ footer span { font-weight: 650; }
 #logout { color: #e5f0e7; border: 0; background: transparent; padding: 0; font-size: .9rem; }
 #logout:hover { text-decoration: underline; }
 nav { align-items: center; }
+
+input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; vertical-align: middle; margin-right: .5rem; accent-color: var(--ink); }

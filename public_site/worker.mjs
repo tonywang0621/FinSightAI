@@ -72,13 +72,13 @@ async function generate(env, rows, now) {
 export async function handleAnalysis(request, env, cases, session) {
   if (!session?.sessionId) return fail(401, "請先輸入密碼解鎖 FinSight。");
   try {
-    return await analyze(request, env, cases, session.sessionId);
+    return await analyze(request, env, cases, session.sessionId, session.version);
   } catch {
     return fail(503, "分析服務暫時無法確認結果。請保留原請求編號再查詢。");
   }
 }
 
-async function analyze(request, env, cases, sessionId) {
+async function analyze(request, env, cases, sessionId, version) {
   if (request.method !== "POST") return fail(405, "請使用分析表單送出請求。");
   if (!request.headers.get("content-type")?.startsWith("application/json")) return fail(415, "請求格式須為 JSON。");
   const requestId = request.headers.get("Idempotency-Key");
@@ -96,10 +96,11 @@ async function analyze(request, env, cases, sessionId) {
   }
   const db = env.DB.withSession ? env.DB.withSession("first-primary") : env.DB;
   const selected = [...new Set(ids)].sort();
-  const selection = JSON.stringify(selected);
+  const selection = version ? JSON.stringify([body.version,selected]) : JSON.stringify(selected);
   const lookup = db.prepare("SELECT * FROM session_analysis WHERE session_id=? AND request_id=?").bind(sessionId, requestId);
   const prior = await lookup.first();
   if (prior) return cached(prior, selection);
+  if (version && version !== body.version) return fail(409,"資料版本已更新，請重新整理並確認選取範圍。");
   const index = new Map(cases.map(r => [r.case_id,r]));
   if (selected.some(id => !index.has(id))) return fail(400, "案件清單已變更，請重新篩選。");
   if (!env.GEMINI_API_KEY || !/^[\w.-]+$/.test(env.GEMINI_MODEL || "")) {
@@ -107,13 +108,14 @@ async function analyze(request, env, cases, sessionId) {
   }
   const started = Date.now();
   // 唯一鍵原子登記請求；只有新增成功的請求可呼叫模型。
-  const reserved = await db.prepare(`INSERT INTO session_analysis(session_id,request_id,case_ids,started_ms,model)
-    VALUES(?,?,?,?,?) ON CONFLICT(session_id,request_id) DO NOTHING`)
-    .bind(sessionId, requestId, selection, started, env.GEMINI_MODEL).run();
+  const snapshot = selected.map(id => index.get(id));
+  const reserved = await db.prepare(`INSERT INTO session_analysis(session_id,request_id,case_ids,started_ms,model,case_snapshot)
+    VALUES(?,?,?,?,?,?) ON CONFLICT(session_id,request_id) DO NOTHING`)
+    .bind(sessionId, requestId, selection, started, env.GEMINI_MODEL, JSON.stringify(snapshot)).run();
   if (!reserved.meta.changes) return cached(await lookup.first(), selection);
   let result, status = 200, model = env.GEMINI_MODEL, tokens = null;
   try {
-    const output = await generate(env, selected.map(id => index.get(id)), started);
+    const output = await generate(env, snapshot, started);
     result = output.report;
     model = output.model;
     tokens = output.tokens;

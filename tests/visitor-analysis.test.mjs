@@ -13,6 +13,7 @@ const bob = {sessionId: "session-B"};
 function setup(t) {
   const sql = new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("../public_site/drizzle/0002_member_reports.sql", import.meta.url), "utf8"));
+  sql.exec(readFileSync(new URL("../public_site/drizzle/0003_case_history.sql", import.meta.url), "utf8"));
   t.after(() => sql.close());
   const env = {
     DB: {prepare(query) {
