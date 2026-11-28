@@ -25,3 +25,9 @@ Desktop.ini
 
 # 本機專案提示文件
 /prompt/
+
+# 本機檢查紀錄與尚未核對的草稿
+/reports/checks.sqlite3*
+/reports/drafts/
+
+/public_site/dist/server/

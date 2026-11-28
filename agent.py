@@ -4,9 +4,11 @@ import os
 from datetime import datetime, timedelta, timezone
 from tempfile import NamedTemporaryFile
 import re
+from uuid import uuid4
 
 import requests
 from analysis import frame, metrics, money
+import run_checks
 from data_loader import ROOT, load_cases
 from database import connection, save_cases, monthly_totals, read_cases
 
@@ -69,14 +71,23 @@ def commentary(evidence, model=None):
 
 def run_agent(live, ai, status, model=None):
     status("讀取金管會 XML 與清理案件")
-    rows = load_cases(live)
-    if not rows:
-        raise ValueError("本次來源沒有可辨識的銀行案件，請確認來源或選隨附快照。")
+    try:
+        rows = load_cases(live)
+        with connection() as conn:
+            counts = save_cases(conn, rows)
+    except Exception:
+        if live:
+            run_checks.record(False)
+        raise
+    if live:
+        run_checks.record(True, counts)
+    status("MySQL 已提交：" + "、".join(f"{k} {v}" for k, v in counts.items()))
     with connection() as conn:
-        counts = save_cases(conn, rows)
-        status("MySQL 已提交：" + "、".join(f"{k} {v}" for k, v in counts.items()))
-        df = frame(read_cases(conn))
+        historical = read_cases(conn)
+        df = frame(historical)
         monthly = monthly_totals(conn)
+    if df.empty:
+        raise ValueError("尚無收錄案件可生成報告。")
     stats = metrics(df)
     examples = df.head(3)[["case_id", "title", "source_url"]].to_dict("records")
     groups = df.violation_type.value_counts().to_dict()
@@ -85,6 +96,7 @@ def run_agent(live, ai, status, model=None):
     notes = dict(summary=f"收錄 {len(df)} 件銀行裁罰公告。", trend="", issues="依標題關鍵字分類。",
                  next="逐件核對原文的處分理由與改善措施，並追蹤後續公告。")
     if ai:
+        model = model or os.getenv("GEMINI_MODEL", "")
         status("Gemini 正在根據統計與代表案件撰寫分析")
         notes = commentary(dict(metrics=stats, period=period, months=monthly, categories=groups, cases=examples), model=model)
     stamp = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
@@ -103,6 +115,17 @@ def run_agent(live, ai, status, model=None):
     report = f"# 銀行裁罰分析\n\n{mode} ｜ {stamp} ｜ 本次匯入：{source}\n\n" + "\n\n".join(
         f"## {i}. {heading}\n\n{body.strip()}" for i, (heading, body) in enumerate(sections, 1))
     REPORT.parent.mkdir(exist_ok=True)
+    # 封存同一次查詢的案件與報告，管理者審閱後才發布。
+    drafts = REPORT.parent / "drafts"
+    drafts.mkdir(exist_ok=True)
+    draft_path = drafts / f"{uuid4().hex}.json"
+    bundle = dict(report=report + "\n", generated_at=stamp, source=source, period=period,
+                  count=len(df), model=model if ai else None, mode=mode, cases=historical,
+                  batch={"label": "已發布歷史案件 · " + stamp, "captured_at": None})
+    with NamedTemporaryFile("w", dir=drafts, delete=False, encoding="utf-8") as tmp:
+        json.dump(bundle, tmp, ensure_ascii=False, default=str)
+    os.replace(tmp.name, draft_path)
+    status(f"可審閱草稿：reports/drafts/{draft_path.name}")
     with NamedTemporaryFile("w", dir=REPORT.parent, delete=False, encoding="utf-8") as tmp:
         tmp.write(report + "\n")
     os.replace(tmp.name, REPORT)

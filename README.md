@@ -2,6 +2,27 @@
 
 用台灣金管會的公開裁處書，查詢銀行裁罰案件、比較已知罰鍰，並下載附官方案件連結的分析報告。介面使用繁體中文，資料庫採 MySQL，AI 摘要採 Gemini。
 
+## 公開試用
+
+[開啟 FinSight AI 銀行裁罰觀測站](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)
+
+訪客用瀏覽器即可查詢。首頁列出已發布批次的收錄期間、擷取日期與最近一次成功檢查金管會的結果。搜尋機構並選擇日期或違規類型後，可下載符合條件的 CSV。展開「查看原文」能閱讀裁處內容，點「公告」可回到金管會查證。
+
+「分析報告」提供每個已發布版本的固定連結與 Markdown 下載。新報告記錄實際模型；早期展示報告缺少模型識別碼，沿用原始資料並標示此限制。公開站提供案件與歷史報告；受邀訪客還可以用專案提供的 Gemini 額度分析自己的篩選結果。管理者在本機 Streamlit 更新 MySQL 資料及發布批次。[三人試用邀請與紀錄表](docs/visitor-trial.md)
+
+## 受邀訪客的 Gemini 分析
+
+先篩選案件，例如搜尋「合作金庫」。確認按鈕顯示「用 Gemini 分析這 2 筆」，輸入管理者私下提供的邀請碼，再按該按鈕。完成後可直接閱讀、開啟官方來源或下載個人 Markdown。報告保留送出時的案件範圍。訪客報告不會列入公開歷史清單，請在關閉頁面前下載。
+
+每組碼每天 3 份、全站合計 9 份，台北時間午夜重新計算。伺服器在發送給 Gemini 前保留額度，回應顯示剩餘份數。若服務商明確拒絕該次請求，系統可退回額度；發送後逾時或無法確認結果則保留該次額度。網路中斷後用相同邀請碼與篩選條件，在同一分頁手動重試，可用原請求識別碼查詢結果。
+
+### 管理三組試用名額
+
+- 在專案目錄首次執行 `python trial_invites.py init`，將 A、B、C 三組隨機碼存入本機 Git 忽略的 `.env.trial-invites`。用編輯器開啟該檔案，每人私下傳送一組。
+- 在既有 Sites 的伺服器端秘密設定中，設定 `GEMINI_API_KEY`、`GEMINI_MODEL`，並將 `python trial_invites.py hashes` 產生的完整 JSON 設為 `INVITE_HASHES`。這三項均標為 secret。公開站僅使用已發布案件、Gemini 和 Sites 的 D1 配額資料庫。
+- 停用 A 的指令為 `python trial_invites.py disable A`，更換為 `python trial_invites.py rotate A`。變更後重新產生 hashes、更新 Sites 秘密設定並重新部署，確認新設定生效後再發碼。換碼沿用原名額與當日用量。
+- 網站來源位於 `public_site/`。部署沿用既有 hosting manifest 及 D1 的 `DB` 綁定，保留 `drizzle/` 遷移檔。執行 `node public_site/build.mjs` 會把目前的公開資產與 API 組裝成 `dist/server/index.js`，再以 Sites 發布。純靜態預覽只適合查看公開頁面；分析功能需要 Worker 與 D1。
+
 ## 作品展示
 
 2026 年 11 月 28 日，FinSight AI 從金管會線上 RSS 匯入公告，依 MySQL 已收錄的案件生成分析報告。本次涵蓋 6 家銀行、7 件裁罰，已知罰鍰合計新臺幣 8,800 萬元。SQL 與 Python 計算各月件數及金額，Gemini 根據彙總結果撰寫摘要；讀者可從報告第五節回到各案的金管會原文。
@@ -47,6 +68,21 @@ GRANT CREATE, SELECT, INSERT, UPDATE ON finsight.* TO 'finsight'@'localhost';
 1. 在 **AI Analysis Agent** 勾選「使用 Gemini 撰寫分析」，展開「測試其他模型」。
 2. 點「查詢候選模型」，從 Google 回傳的清單選擇一個模型，再點「測試報告格式」。這一步會使用一次 API 請求，檢查模型能否以 JSON 回傳摘要、趨勢、法遵議題及後續研究方向。
 3. 通過後，在「本次報告模型」選取標有「已通過測試」的模型，再按「執行 Analysis Agent」生成報告。若測試逾時或達到配額限制，頁面會顯示錯誤，可繼續使用專案預設模型。
+
+## 管理者更新公開站
+
+1. 依上節在本機執行 Agent。選「金管會線上 RSS」時，每次匯入嘗試都會保存台北時間、成功或失敗及成功匯入的新增／更新件數，紀錄在本機 `reports/checks.sqlite3`。模型或報告步驟失敗可獨立重試。首頁的檢查狀態反映最近一次已發布的紀錄，快照日期與裁處期間各自顯示。
+2. 成功生成報告時，操作頁列出本次 `reports/drafts/<id>.json` 的精確路徑。草稿保存生成當下使用的案件、資料期間、件數、模型與全文。請核對罰鍰加總、日期、代表案件連結及模型摘要，再選取該份草稿發布。
+3. 在專案目錄選擇下列其中一項操作。將範例中的 `<id>` 換成畫面顯示的草稿檔名。指令會準備公開目錄 `public_site/dist/`。
+
+   | 目的 | 管理指令 |
+   |---|---|
+   | 初次載入隨附快照和兩份既有報告 | `python publish.py bootstrap` |
+   | 發布一份核對過的草稿及對應案件 | `python publish.py draft "reports/drafts/<id>.json"` |
+   | 只同步 RSS 檢查結果，包括新增 0 或失敗 | `python publish.py status` |
+
+4. 預覽時可執行 `python -m http.server 8000 --bind 127.0.0.1 --directory public_site/dist`，在瀏覽器開啟 `http://127.0.0.1:8000`。發布會保存獨立 HTML 與 Markdown；再次發布請連同歷史 `dist/reports/` 一起部署，維持舊報告連結。
+5. 上線採用 Sites。可在本專案對 Codex 下指令：「使用 Sites 建置 public_site/build.mjs 的 Worker，將 public_site 發布到 public_site/.openai/hosting.json 指定的既有公開站，保留舊報告網址。」部署完成後，透過公開網址核對首頁的批次與時間。本機資料庫帳密與 Gemini 金鑰僅供管理流程使用。
 
 ## 資料與統計口徑
 

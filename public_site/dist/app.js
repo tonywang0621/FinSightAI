@@ -1,0 +1,316 @@
+"use strict";
+
+const byId = (id) => document.getElementById(id);
+const number = new Intl.NumberFormat("zh-TW");
+const validAmount = (row) => row.fine_amount !== null && row.fine_amount !== undefined &&
+  row.fine_amount !== "" && Number.isFinite(Number(row.fine_amount));
+const money = (value) => number.format(value) + " 元";
+let allCases = [];
+let visibleCases = [];
+let sending = false;
+let privateMarkdown = "";
+const pendingRequests = new Map();
+const retryPrefix = "finsight.analysis.pending.";
+
+function elem(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function localTime(value) {
+  if (!value) return "未記錄";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("zh-TW", {
+    timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(parsed) + "（台北時間）";
+}
+
+function totals(rows) {
+  const known = rows.filter(validAmount);
+  return {
+    known: known.length,
+    total: known.reduce((sum, row) => sum + Number(row.fine_amount), 0),
+    institutions: new Set(rows.map((row) => row.institution).filter(Boolean)).size
+  };
+}
+
+function coverage(cases) {
+  const dates = cases.map((row) => row.penalty_date).filter(Boolean).sort();
+  return dates.length ? dates[0] + " 至 " + dates[dates.length - 1] : "未提供裁處日期";
+}
+
+function describeChecks(checks) {
+  const container = byId("checks");
+  container.replaceChildren();
+  if (checks.latest && !checks.latest.success) {
+    container.append(elem("strong", "最近一次線上檢查失敗（" + localTime(checks.latest.time) + "）。"), " ");
+  }
+  const last = checks.last_success;
+  if (last) {
+    container.append("最近成功檢查金管會：" + localTime(last.time) +
+      "，新增 " + last.added + " 件、更新 " + last.updated + " 件。");
+  } else {
+    container.append(checks.latest ? "尚無成功的線上檢查紀錄。" : "尚無線上檢查紀錄。");
+  }
+}
+
+function showOverview(data) {
+  const stats = totals(allCases);
+  byId("period").textContent = coverage(allCases);
+  byId("case-count").textContent = allCases.length + " 件";
+  byId("bank-count").textContent = stats.institutions + " 家";
+  byId("fine-total").textContent = stats.known ? money(stats.total) : "未提供";
+  const batch = data.batch;
+  let caption = "目前批次：" + batch.label;
+  if (batch.captured_at) caption += " ｜ 擷取日期：" + localTime(batch.captured_at);
+  const changes = allCases.map((row) => row.updated_at).filter(Boolean).sort();
+  if (changes.length) caption += " ｜ 最近案件異動：" + localTime(changes[changes.length - 1]);
+  byId("batch").textContent = caption;
+  describeChecks(data.checks);
+}
+
+function officialLink(url) {
+  try {
+    const link = new URL(url);
+    if (link.protocol === "https:" && link.hostname === "www.fsc.gov.tw") {
+      const anchor = elem("a", "公告 ↗", "official");
+      anchor.href = link.href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.setAttribute("aria-label", "開啟金管會官方公告（新分頁）");
+      return anchor;
+    }
+  } catch { /* 沒有可追溯的官方連結。 */ }
+  return elem("span", "未提供", "official");
+}
+
+function renderCase(row) {
+  const article = elem("article", undefined, "case");
+  const line = elem("div", undefined, "case-line");
+  const time = elem("time", row.penalty_date || "日期未提供");
+  if (row.penalty_date) time.dateTime = row.penalty_date;
+  const info = elem("div", undefined, "case-info");
+  const details = elem("details");
+  const panel = elem("section");
+  panel.append(elem("h3", row.title || "裁處原文"), elem("p", row.description || "未提供原文", "description"),
+    elem("p", "案件編號 " + row.case_id + " ｜ 官方分類代碼 " + (row.official_category || "未提供"), "detail-meta"));
+  details.append(elem("summary", (row.violation_type || "未分類") + " · 查看原文"), panel);
+  info.append(elem("span", row.institution || "機構未提供", "bank"), details);
+  line.append(time, info, elem("span", validAmount(row) ? money(row.fine_amount) : "金額未提供", "amount"),
+    officialLink(row.source_url));
+  article.append(line);
+  return article;
+}
+
+function updateCases() {
+  const term = byId("institution").value.trim();
+  const kind = byId("category").value;
+  const from = byId("from").value;
+  const until = byId("until").value;
+  const invalidRange = from && until && from > until;
+  byId("until").setAttribute("aria-invalid", String(Boolean(invalidRange)));
+  visibleCases = allCases.filter((row) =>
+    (!term || (row.institution || "").includes(term)) &&
+    (!kind || row.violation_type === kind) &&
+    (!from || (row.penalty_date && row.penalty_date >= from)) &&
+    (!until || (row.penalty_date && row.penalty_date <= until))
+  );
+  const stats = totals(visibleCases);
+  const value = stats.known ? money(stats.total) : "無已知金額";
+  byId("result-summary").textContent = invalidRange ? "請將起始裁處日期設為結束日期以前或同一天。" :
+    "符合 " + visibleCases.length + " 件 ｜ 已知罰鍰合計 " + value + "（金額已知 " + stats.known + " 件）";
+  byId("case-list").replaceChildren(...(visibleCases.length
+    ? visibleCases.map(renderCase)
+    : [elem("p", "沒有符合條件的案件。", "empty")]));
+  byId("download").disabled = !visibleCases.length;
+  updateAnalyzeButton();
+}
+
+function downloadCsv() {
+  const fields = ["case_id", "institution", "penalty_date", "fine_amount", "violation_type",
+    "title", "description", "source_url", "official_category"];
+  const quote = (value) => {
+    const text = String(value ?? "");
+    const safeText = /^[=+@\-\t\r]/.test(text) ? "'" + text : text;
+    return '"' + safeText.replaceAll('"', '""') + '"';
+  };
+  const lines = [fields.join(","), ...visibleCases.map((row) => fields.map((f) => quote(row[f])).join(","))];
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", lines.join("\r\n"), "\r\n"], {type: "text/csv;charset=utf-8"}));
+  link.href = url;
+  link.download = "penalties.csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function updateAnalyzeButton() {
+  const button = byId("analyze");
+  button.disabled = sending || !visibleCases.length;
+  button.textContent = sending ? "分析執行中…" : `用 Gemini 分析這 ${visibleCases.length} 筆`;
+}
+
+function showPrivateReport(markdown, rows) {
+  privateMarkdown = markdown;
+  const names = [...new Set(rows.map(row => row.institution))];
+  byId("trial-scope").textContent = `送出時的範圍：${names.join("、")} ｜ ${rows.length} 件 ｜ ${coverage(rows)}`;
+  const body = byId("trial-body");
+  body.replaceChildren();
+  const officialUrls = new Set(rows.map(row => row.source_url));
+  for (const line of markdown.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const isHeading = /^#{1,6} /.test(line);
+    const block = document.createElement(isHeading ? "h4" : "p");
+    const content = line.replace(/^#{1,6} /, "").replace(/^[-*] /, "• ");
+    const links = /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
+    let index = 0;
+    for (const match of content.matchAll(links)) {
+      block.append(content.slice(index, match.index));
+      if (officialUrls.has(match[2])) {
+        const a = officialLink(match[2]);
+        a.textContent = match[1];
+        block.append(a);
+      } else {
+        block.append(match[1]);
+      }
+      index = match.index + match[0].length;
+    }
+    block.append(content.slice(index));
+    body.append(block);
+  }
+  byId("trial-output").hidden = false;
+}
+
+function downloadPrivateReport() {
+  if (!privateMarkdown) return;
+  const url = URL.createObjectURL(new Blob([privateMarkdown], {type: "text/markdown;charset=utf-8"}));
+  const a = elem("a");
+  a.href = url;
+  a.download = "finsight-trial-report.md";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function requestSlot(code, ids) {
+  const raw = new TextEncoder().encode(JSON.stringify([code, ids]));
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
+  return retryPrefix + Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function reserveRequestId(slot) {
+  let id = pendingRequests.get(slot);
+  try { id = id || sessionStorage.getItem(slot); } catch { /* 無瀏覽器儲存空間時仍可在本頁重送。 */ }
+  if (!id) id = crypto.randomUUID();
+  pendingRequests.set(slot, id);
+  try { sessionStorage.setItem(slot, id); } catch { /* 頁面內仍保留請求識別碼。 */ }
+  return id;
+}
+
+function finishRequest(slot) {
+  pendingRequests.delete(slot);
+  try { sessionStorage.removeItem(slot); } catch { /* 瀏覽器儲存空間不可用。 */ }
+}
+
+function quotaText(result) {
+  if (!Number.isInteger(result.remaining) || !Number.isInteger(result.siteRemaining)) return "";
+  return ` 今日邀請碼剩餘 ${result.remaining} 份，全站剩餘 ${result.siteRemaining} 份。`;
+}
+
+async function generateReport(event) {
+  event.preventDefault();
+  if (sending || !visibleCases.length) return;
+  const code = byId("invite-code").value.trim();
+  const status = byId("analysis-status");
+  if (!code) {
+    status.textContent = "請輸入邀請碼。";
+    byId("invite-code").focus();
+    return;
+  }
+  const rows = [...visibleCases];
+  const ids = rows.map(row => row.case_id).sort();
+  sending = true;
+  byId("invite-code").disabled = true;
+  updateAnalyzeButton();
+  status.textContent = `正在分析送出時選取的 ${rows.length} 筆案件…`;
+  try {
+    const slot = await requestSlot(code, ids);
+    const response = await fetch("/api/analysis", {
+      method: "POST", cache: "no-store",
+      headers: {"Content-Type": "application/json", "Idempotency-Key": reserveRequestId(slot)},
+      body: JSON.stringify({inviteCode: code, caseIds: ids})
+    });
+    const result = await response.json();
+    if (response.ok && typeof result.report === "string" && result.report.trim()) {
+      showPrivateReport(result.report, rows);
+      finishRequest(slot);
+      status.textContent = "報告已完成，可於下方閱讀及下載。" + quotaText(result);
+    } else if (typeof result.error === "string") {
+      // 服務端返回終態後可發起新請求；處理中則重用原識別碼。
+      const unresolved = response.status === 409 || response.status === 202 ||
+        (response.status >= 500 && response.status !== 502);
+      if (!unresolved) finishRequest(slot);
+      status.textContent = result.error + quotaText(result);
+    } else {
+      throw new Error("未確認請求結果");
+    }
+  } catch {
+    status.textContent = "尚未收到可確認的結果。以相同邀請碼與案件再次按下分析，可查詢原請求。";
+  } finally {
+    sending = false;
+    byId("invite-code").disabled = false;
+    updateAnalyzeButton();
+  }
+}
+
+function reportCard(report, index) {
+  const item = elem("article", undefined, "report");
+  const info = elem("div");
+  const title = (index === 0 ? "最新報告 · " : "") + report.mode;
+  info.append(elem("h3", title), elem("p", "生成時間 " + localTime(report.generated_at) +
+    " ｜ " + report.source + (report.model ? " ｜ " + report.model : "")),
+    elem("p", "裁處期間 " + report.period + " ｜ " + report.count + " 件"));
+  const actions = elem("div", undefined, "report-actions");
+  const read = elem("a", "閱讀報告 →", "report-open");
+  const file = "./reports/" + encodeURIComponent(report.id);
+  read.href = file + ".html";
+  const download = elem("a", "下載 Markdown");
+  download.href = file + ".md";
+  download.download = report.id + ".md";
+  actions.append(read, download);
+  item.append(info, actions);
+  return item;
+}
+
+async function start() {
+  try {
+    const response = await fetch("./published.json", {cache: "no-cache"});
+    if (!response.ok) throw new Error("讀取失敗");
+    const data = await response.json();
+    allCases = [...data.cases].sort((a, b) =>
+      (b.penalty_date || "").localeCompare(a.penalty_date || "") || String(b.case_id).localeCompare(String(a.case_id)));
+    showOverview(data);
+    const categories = [...new Set(allCases.map((row) => row.violation_type).filter(Boolean))].sort();
+    for (const kind of categories) byId("category").add(new Option(kind, kind));
+    byId("report-list").replaceChildren(...(data.reports.length
+      ? data.reports.map(reportCard) : [elem("p", "目前尚無已發布報告。", "empty")]));
+    byId("filters").addEventListener("input", updateCases);
+    byId("filters").addEventListener("submit", (event) => event.preventDefault());
+    byId("filters").addEventListener("reset", () => setTimeout(updateCases, 0));
+    byId("download").addEventListener("click", downloadCsv);
+    byId("trial-form").addEventListener("submit", generateReport);
+    byId("download-private").addEventListener("click", downloadPrivateReport);
+    updateCases();
+    byId("loading").hidden = true;
+    byId("content").hidden = false;
+  } catch {
+    byId("loading").textContent = "無法載入已發布資料，請重新整理頁面。";
+  }
+}
+start();

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#182d2e">
+  <meta name="description" content="查詢台灣銀行業重大裁罰公告、罰鍰金額及裁處原文，並閱讀已發布的分析報告。">
+  <title>FinSight AI｜銀行裁罰觀測站</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip">跳至主要內容</a>
+  <header class="topbar">
+    <div class="wrap mast">
+      <a class="brand" href="./" aria-label="FinSight AI 首頁"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>FinSight <span>AI</span></a>
+      <nav aria-label="網站導覽"><a href="#cases">案件查詢</a><a href="#reports">分析報告</a></nav>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <div><h1 id="page-title">銀行裁罰觀測站</h1><p>查詢已收錄的台灣銀行業重大裁罰公告，對照金額、裁處日期與官方原文。</p></div>
+      <a href="https://data.gov.tw/dataset/10292" rel="noopener noreferrer" target="_blank" class="source-link">資料來源<span>金管會重大裁罰案件 ↗</span></a>
+    </section>
+    <p id="loading" role="status">正在載入已發布資料…</p>
+    <noscript><p>請啟用 JavaScript 以使用案件查詢與報告清單。</p></noscript>
+    <div id="content" hidden>
+      <section class="overview" aria-label="已發布資料概覽">
+        <div class="coverage"><span>收錄裁處期間</span><strong id="period"></strong></div>
+        <div><span>收錄案件</span><strong id="case-count"></strong></div>
+        <div><span>涉及機構</span><strong id="bank-count"></strong></div>
+        <div><span>已知罰鍰總額</span><strong id="fine-total"></strong></div>
+      </section>
+      <div class="batch-note" id="batch"></div>
+      <div class="check-note" id="checks"></div>
+      <section id="cases" aria-labelledby="cases-title">
+        <div class="section-heading"><h2 id="cases-title">案件查詢</h2><button id="download" class="download" type="button">下載篩選結果 CSV <span aria-hidden="true">↓</span></button></div>
+        <form id="filters" role="search" aria-label="篩選案件">
+          <label>金融機構<input type="search" id="institution" placeholder="輸入機構名稱" autocomplete="off"></label>
+          <label>違規類型（系統分類）<select id="category"><option value="">全部類型</option></select></label>
+          <label>起始裁處日期<input type="date" id="from"></label>
+          <label>結束裁處日期<input type="date" id="until"></label>
+          <button type="reset" class="reset">清除篩選</button>
+        </form>
+        <div id="result-summary" aria-live="polite"></div>
+        <section class="trial" aria-labelledby="trial-title">
+          <h3 id="trial-title">用 Gemini 分析篩選結果</h3>
+          <p id="trial-policy">每組邀請碼每天可生成 3 份，全站每天 9 份，台北時間午夜重置。按下分析後才會使用額度。</p>
+          <form id="trial-form">
+            <label for="invite-code">邀請碼<input id="invite-code" type="password" autocomplete="off" spellcheck="false" required maxlength="160"></label>
+            <button class="download" id="analyze" type="submit" disabled>用 Gemini 分析這 0 筆</button>
+          </form>
+          <p id="analysis-status" role="status" aria-live="polite"></p>
+          <article id="trial-output" hidden aria-labelledby="trial-report-title">
+            <div class="section-heading"><h3 id="trial-report-title">我的試用報告</h3><button id="download-private" class="reset" type="button">下載 Markdown</button></div>
+            <p id="trial-scope"></p>
+            <div id="trial-body"></div>
+          </article>
+        </section>
+        <div class="table-head" aria-hidden="true"><span>裁處日期</span><span>金融機構／案件</span><span>罰鍰（新臺幣）</span><span>官方公告</span></div>
+        <div id="case-list"></div>
+      </section>
+      <section id="reports" aria-labelledby="reports-title">
+        <div class="section-heading"><h2 id="reports-title">分析報告</h2></div>
+        <div id="report-list"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap"><span>FinSight AI</span><a href="https://data.gov.tw/license" rel="noopener noreferrer" target="_blank">政府資料開放授權條款 ↗</a></footer>
+</body>
+</html>
