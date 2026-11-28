@@ -22,3 +22,6 @@ __pycache__/
 # Windows 檔案總管
 Thumbs.db
 Desktop.ini
+
+# 本機專案提示文件
+/prompt/
