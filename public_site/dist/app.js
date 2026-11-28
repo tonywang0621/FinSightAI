@@ -187,7 +187,11 @@ function showPrivateReport(markdown, rows) {
   privateMarkdown = markdown;
   const names = [...new Set(rows.map(row => row.institution))];
   byId("trial-scope").textContent = `送出時的範圍：${names.join("、")} ｜ ${rows.length} 件 ｜ ${coverage(rows)}`;
-  const body = byId("trial-body");
+  renderReport(byId("trial-body"), markdown, rows);
+  byId("trial-output").hidden = false;
+}
+
+function renderReport(body, markdown, rows) {
   body.replaceChildren();
   const officialUrls = new Set(rows.map(row => row.source_url));
   for (const line of markdown.split(/\r?\n/)) {
@@ -211,7 +215,6 @@ function showPrivateReport(markdown, rows) {
     block.append(content.slice(index));
     body.append(block);
   }
-  byId("trial-output").hidden = false;
 }
 
 function downloadPrivateReport() {
@@ -320,16 +323,34 @@ async function generateReport(event) {
   }
 }
 
+async function openReport(file, scope) {
+  const dialog = byId("report-reader");
+  const body = byId("reader-body");
+  const controller = new AbortController();
+  dialog.addEventListener("close", () => controller.abort(), {once: true});
+  byId("reader-title").textContent = scope;
+  body.textContent = "正在載入報告…";
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  try {
+    const response = await sessionFetch(file, {signal: controller.signal});
+    if (!response.ok) throw new Error();
+    const markdown = await response.text();
+    if (!controller.signal.aborted) renderReport(body, markdown, allCases);
+  } catch {
+    if (!controller.signal.aborted) body.textContent = "無法讀取這份報告。請關閉後重新整理報告清單。";
+  }
+}
+
 function reportCard(report) {
   const item = elem("article", undefined, "report");
   const info = elem("div");
   info.append(elem("h3", report.scope), elem("p", localTime(report.generated_at) + " ｜ " + report.model));
   const actions = elem("div", undefined, "report-actions");
   const file = "/api/reports/" + encodeURIComponent(report.id) + ".md";
-  const read = elem("a", "閱讀報告 ↗", "report-open");
-  read.href = file;
-  read.target = "_blank";
-  read.rel = "noopener";
+  const read = elem("button", "閱讀報告", "report-open");
+  read.type = "button";
+  read.addEventListener("click", () => openReport(file, report.scope));
   const download = elem("a", "下載 Markdown");
   download.href = file;
   download.download = report.id + ".md";

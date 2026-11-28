@@ -130,3 +130,11 @@ nav { align-items: center; }
 input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; vertical-align: middle; margin-right: .5rem; accent-color: var(--ink); }
 
 .report-actions .remove-report { min-width: 36px; min-height: 36px; padding: 2px 8px; font-size: 1.25rem; line-height: 1; }
+
+#report-reader { width: min(760px, calc(100% - 24px)); max-height: 88vh; max-height: 88dvh; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--ink); overflow-wrap: anywhere; }
+#report-reader::backdrop { background: rgb(18 43 39 / 50%); }
+.reader-header { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--pale); color: var(--teal); }
+#report-reader article { padding: 22px clamp(18px, 5vw, 44px) 36px; }
+#reader-title { margin: 0 0 1em; font-size: clamp(1.25rem, 4vw, 1.75rem); }
+#reader-body h4 { margin: 1.4em 0 .45em; color: var(--teal); font-size: 1.08rem; }
+#reader-body p { margin: .35em 0; line-height: 1.8; }

@@ -8,7 +8,7 @@
 
 這次示範從 207 筆案件開始。輸入「合作金庫」後剩下 6 筆，再把裁處期間設為 2025-12-18 至 2026-08-17，就能看到其中兩筆內部控制裁罰。接著按下 Gemini 分析，比較兩案的缺失。
 
-[閱讀合作金庫裁罰分析（單頁 PDF）](docs/cooperative-bank-analysis.pdf) · [查看網站全頁截圖](docs/images/bank-case-comparison.png)
+[閱讀合作金庫裁罰分析](docs/cooperative-bank-analysis.pdf) · [查看網站全頁截圖](docs/images/bank-case-comparison.png)
 
 ## 從銀行裁罰紀錄可以查什麼？
 
