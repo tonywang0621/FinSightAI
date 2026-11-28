@@ -1,0 +1,24 @@
+# 專案內的 Conda 環境（conda create --prefix ./.conda）
+/.conda/
+/env/
+
+# 本機 API 金鑰與資料庫連線設定
+.env
+.env.*
+!.env.example
+/.streamlit/secrets.toml
+.my.cnf
+.mylogin.cnf
+
+# Python 快取
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Agent 執行時更新的報告
+/reports/latest_report.md
+
+# Windows 檔案總管
+Thumbs.db
+Desktop.ini
