@@ -121,6 +121,13 @@ function renderCase(row) {
   return article;
 }
 
+function setResultsExpanded(expanded) {
+  byId("case-results").hidden = !expanded;
+  const toggle = byId("toggle-results");
+  toggle.setAttribute("aria-expanded", String(expanded));
+  toggle.textContent = expanded ? "收起搜尋結果" : "展開搜尋結果";
+}
+
 function updateCases() {
   const term = byId("institution").value.trim();
   const kind = byId("category").value;
@@ -142,6 +149,7 @@ function updateCases() {
   byId("case-list").replaceChildren(...(visibleCases.length
     ? visibleCases.map(renderCase)
     : [elem("p", "沒有符合條件的案件。", "empty")]));
+  setResultsExpanded(true);
   byId("download").disabled = !visibleCases.length;
   updateAnalyzeButton();
 }
@@ -409,12 +417,7 @@ async function start() {
       for (const box of byId("case-list").querySelectorAll("input")) box.checked = event.target.checked;
       updateAnalyzeButton();
     });
-    byId("toggle-results").addEventListener("click", event => {
-      const results = byId("case-results");
-      results.hidden = !results.hidden;
-      event.currentTarget.setAttribute("aria-expanded", String(!results.hidden));
-      event.currentTarget.textContent = results.hidden ? "展開搜尋結果" : "收起搜尋結果";
-    });
+    byId("toggle-results").addEventListener("click", () => setResultsExpanded(byId("case-results").hidden));
     byId("download").addEventListener("click", downloadCsv);
     byId("trial-form").addEventListener("submit", generateReport);
     byId("clear-reports").addEventListener("click", () =>
