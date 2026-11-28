@@ -4,7 +4,9 @@
 
 [開啟 FinSight 觀測站](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)（使用管理者提供的通行密碼）
 
-![合作金庫的兩筆內部控制裁罰，分別為 600 萬元與 1,200 萬元，附官方公告連結](docs/images/bank-case-comparison.png)
+[![FinSight AI 網站捲動預覽，從銀行裁罰觀測站首頁到合作金庫兩筆案件](docs/images/bank-case-scroll.gif)](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)
+
+點預覽可進入網站自行操作，也可以[查看完整截圖](docs/images/bank-case-comparison.png)。
 
 上圖這兩筆合作金庫裁罰都列為「內部控制」。點開各案公告，就能比對金管會指出的缺失是否相似。
 
