@@ -77,6 +77,23 @@ export async function handleAccess(request,env,assets,rows,analyze) {
     return accessJson({error:"請先輸入通行密碼。"},401);
   }
   if (path==="/api/session" && read) return accessJson({sessionId:session.sessionId});
+  if (read && path === "/api/reports") {
+    const db = env.DB.withSession ? env.DB.withSession("first-primary") : env.DB;
+    const {results} = await db.prepare(`SELECT request_id,finished_ms,model,
+      substr(result,1,1500) AS intro FROM session_analysis
+      WHERE session_id=? AND status=200 ORDER BY finished_ms DESC,request_id DESC`).bind(session.sessionId).all();
+    return accessJson(results.map(row => ({
+      id:row.request_id, generated_at:new Date(row.finished_ms).toISOString(), model:row.model,
+      scope:row.intro.match(/^本次範圍：(.+)$/m)?.[1] || "銀行裁罰分析"
+    })));
+  }
+  const reportPath = read && path.match(/^\/api\/reports\/([0-9a-f-]{36})\.md$/i);
+  if (reportPath) {
+    const row = await env.DB.prepare("SELECT result FROM session_analysis WHERE session_id=? AND request_id=? AND status=200")
+      .bind(session.sessionId,reportPath[1]).first();
+    if (!row) return accessJson({error:"找不到這份報告。"},404);
+    return new Response(request.method==="HEAD"?null:row.result,{headers:{...privateHeaders,"Content-Type":"text/plain; charset=utf-8"}});
+  }
   if (typeof rows === "function" && (path === "/api/analysis" || path === "/published.json" && read)) {
     const data = await rows();
     if (path === "/published.json") return accessJson(data);

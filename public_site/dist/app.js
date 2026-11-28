@@ -290,6 +290,7 @@ async function generateReport(event) {
     if (response.ok && typeof result.report === "string" && result.report.trim()) {
       showPrivateReport(result.report, rows);
       finishRequest(slot);
+      void refreshReports();
       status.textContent = "報告已完成，可於下方閱讀及下載。";
     } else if (typeof result.error === "string") {
       // 服務端返回終態後可發起新請求；處理中則重用原識別碼。
@@ -308,23 +309,39 @@ async function generateReport(event) {
   }
 }
 
-function reportCard(report, index) {
+function reportCard(report) {
   const item = elem("article", undefined, "report");
   const info = elem("div");
-  const title = (index === 0 ? "最新報告 · " : "") + report.mode;
-  info.append(elem("h3", title), elem("p", "生成時間 " + localTime(report.generated_at) +
-    " ｜ " + report.source + (report.model ? " ｜ " + report.model : "")),
-    elem("p", "裁處期間 " + report.period + " ｜ " + report.count + " 件"));
+  info.append(elem("h3", report.scope), elem("p", localTime(report.generated_at) + " ｜ " + report.model));
   const actions = elem("div", undefined, "report-actions");
-  const read = elem("a", "閱讀報告 →", "report-open");
-  const file = "./reports/" + encodeURIComponent(report.id);
-  read.href = file + ".html";
+  const file = "/api/reports/" + encodeURIComponent(report.id) + ".md";
+  const read = elem("a", "閱讀報告 ↗", "report-open");
+  read.href = file;
+  read.target = "_blank";
+  read.rel = "noopener";
   const download = elem("a", "下載 Markdown");
-  download.href = file + ".md";
+  download.href = file;
   download.download = report.id + ".md";
   actions.append(read, download);
   item.append(info, actions);
   return item;
+}
+
+let reportListRequest = 0;
+async function refreshReports() {
+  const request = ++reportListRequest;
+  const list = byId("report-list");
+  try {
+    const response = await sessionFetch("/api/reports");
+    if (!response.ok) throw new Error();
+    const reports = await response.json();
+    if (request !== reportListRequest || leaving) return;
+    list.replaceChildren(...(reports.length ? reports.map(reportCard) :
+      [elem("p", "選取案件並完成 Gemini 分析後，報告會出現在這裡。", "empty")]));
+  } catch {
+    if (request === reportListRequest && !leaving)
+      list.textContent = "暫時無法載入報告清單，請重新整理。";
+  }
 }
 
 async function start() {
@@ -343,9 +360,7 @@ async function start() {
     showOverview(data);
     const categories = [...new Set(allCases.map((row) => row.violation_type).filter(Boolean))].sort();
     for (const kind of categories) byId("category").add(new Option(kind, kind));
-    const reports = data.reports.filter(report => report.mode !== "統計報告（未呼叫 AI）");
-    byId("report-list").replaceChildren(...(reports.length
-      ? reports.map(reportCard) : [elem("p", "目前尚無已發布報告。", "empty")]));
+    void refreshReports();
     byId("filters").addEventListener("input", updateCases);
     byId("filters").addEventListener("submit", (event) => event.preventDefault());
     byId("filters").addEventListener("reset", () => setTimeout(updateCases, 0));
