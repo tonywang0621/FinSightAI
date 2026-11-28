@@ -325,7 +325,12 @@ function reportCard(report) {
   const download = elem("a", "下載 Markdown");
   download.href = file;
   download.download = report.id + ".md";
-  actions.append(read, download);
+  const remove = elem("button", "×", "reset remove-report");
+  remove.type = "button";
+  remove.title = "刪除這份報告";
+  remove.setAttribute("aria-label", "刪除報告：" + report.scope + "，" + localTime(report.generated_at));
+  remove.addEventListener("click", () => clearReports([report.id], "刪除這份報告？"));
+  actions.append(read, download, remove);
   item.append(info, actions);
   return item;
 }
@@ -333,9 +338,8 @@ function reportCard(report) {
 let reportListRequest = 0;
 let listedIds = [];
 let clearing = false;
-async function clearReports() {
-  const ids = [...listedIds];
-  if (clearing || !ids.length || !window.confirm(`清除本次登入清單中的 ${ids.length} 份報告？清除後無法還原。`)) return;
+async function clearReports(ids, question) {
+  if (clearing || !ids.length || !window.confirm(question + "刪除後無法還原。")) return;
   clearing = true;
   const button = byId("clear-reports");
   button.disabled = true;
@@ -351,7 +355,7 @@ async function clearReports() {
       byId("trial-output").hidden = true;
       byId("analysis-status").textContent = "";
     }
-    status.textContent = "已清除選定的歷史報告。";
+    status.textContent = "已刪除 " + ids.length + " 份報告。";
   } catch {
     status.textContent = "無法確認清除結果，請檢查清單後重試。";
   } finally {
@@ -407,7 +411,8 @@ async function start() {
     });
     byId("download").addEventListener("click", downloadCsv);
     byId("trial-form").addEventListener("submit", generateReport);
-    byId("clear-reports").addEventListener("click", clearReports);
+    byId("clear-reports").addEventListener("click", () =>
+      clearReports([...listedIds], `全部清除本次登入清單中的 ${listedIds.length} 份報告？`));
     byId("download-private").addEventListener("click", downloadPrivateReport);
     updateCases();
     byId("loading").hidden = true;
