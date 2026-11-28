@@ -4,9 +4,9 @@
 
 [開啟 FinSight 觀測站](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)（使用管理者提供的通行密碼）
 
-[![FinSight AI 操作示範：選取合作金庫兩筆裁罰，按下 Gemini 分析，閱讀產生的報告](docs/images/gemini-analysis-demo.gif)](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)
+[![FinSight AI 操作示範：輸入銀行名稱、設定裁處日期、按下 Gemini 分析，閱讀產生的報告](docs/images/case-search-and-analysis.gif)](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)
 
-這兩筆案件都列為「內部控制」，一件涉及代收款項遭竊，另一件涉及信用卡爭議帳款。預覽示範如何選取兩案、按下 Gemini 分析，再從報告回到金管會公告查證。
+這次示範從 207 筆案件開始。輸入「合作金庫」後剩下 6 筆，再把裁處期間設為 2025-12-18 至 2026-08-17，就能看到其中兩筆內部控制裁罰。接著按下 Gemini 分析，比較兩案的缺失。
 
 [閱讀這次產生的完整報告](docs/cooperative-bank-analysis.md) · [查看網站全頁截圖](docs/images/bank-case-comparison.png)
 
