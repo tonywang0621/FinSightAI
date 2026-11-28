@@ -1,6 +1,74 @@
-# 案件同步與報告發布
+# FinSight 部署與維護
 
-下列指令皆從專案根目錄執行。
+## 從 Git clone 啟動同款網站
+
+需要 Git、Node.js 22.12 以上與 npm。下列指令適用於 Ubuntu，在本機啟動與正式站相同的介面。第一次安裝套件需要網路。
+
+```bash
+git clone https://github.com/tonywang0621/FinSightAI.git
+cd FinSightAI
+npm ci
+cp .dev.vars.example .dev.vars
+```
+
+用文字編輯器開啟專案根目錄的 `.dev.vars`，在 `SITE_PASSWORD=` 後填自己的登入密碼。要使用 AI 報告時，再填自己的 `GEMINI_API_KEY` 與可使用的 `GEMINI_MODEL`。Windows PowerShell 的複製指令是 `Copy-Item .dev.vars.example .dev.vars`。
+
+```bash
+npm run dev
+```
+
+若出現套用本機資料表的提示，輸入 Y。在瀏覽器開啟 http://localhost:8787，以剛設定的密碼登入。第一次啟動使用 Git 內附的 **7 筆官方快照**；搜尋「合作金庫」可核對 2 件、合計 1,800 萬元。瀏覽、篩選和下載 CSV 可直接試用。用 Ctrl+C 停止，之後在同一目錄再執行 `npm run dev`。本機 D1 狀態保存在已被 Git 忽略的 `.wrangler/`。[Cloudflare 本機 D1 說明](https://developers.cloudflare.com/d1/best-practices/local-development/)
+
+### 接手完整歷史案件與排程
+
+1. 若接手既有服務，由管理者登入原站並另存 `/published.json` 作為交接當天的案件備份。Git clone 只包含展示快照。訪客工作階段及私人分析報告不包含在這份案件備份中。
+2. 匯入本機時，先在 `.dev.vars` 設定自己的 `CASE_SYNC_TOKEN` 並重新啟動。另一個終端機在專案目錄使用 Python 虛擬環境安裝 `python -m pip install requests`。設定環境變數 `FINSIGHT_SITE_URL=http://localhost:8787` 與相同的 `CASE_SYNC_TOKEN`（Ubuntu 用 `export`，PowerShell 用 `$env:名稱 = "值"`）。執行 `python -m scripts.sync_cases seed --backup "/path/to/published.json"`；只需要展示資料時可改用 `python -m scripts.sync_cases snapshot`。第一次初始化後，執行 `python -m scripts.sync_cases rss` 可手動檢查官方 RSS。匯入後重新整理網站，比對件數、日期與金額。
+3. 如需另建公開站，在自己的 Sites 帳號建立新專案，以其專案 ID 取代自己副本中 `public_site/.openai/hosting.json` 的原站 ID，保留 D1 綁定 `DB`。設定同名的四個伺服器環境值，再建置、發布 Worker（見下方「管理者更換通行密碼」）。把上一步的網址換成新站 HTTPS 網址及相對應的憑證，將案件備份匯入新站。正式交接原站則由既有管理者先授權。
+4. 自動排程需在接手方擁有管理權的 GitHub 儲存庫（例如 fork）啟用 Actions。在 Settings → Secrets and variables → Actions 設定 **Variable** `FINSIGHT_SITE_URL` 為自己的公開站網址，以及 **Secret** `CASE_SYNC_TOKEN` 為新站的同步憑證。先手動 Run workflow 驗證，再核對網站最近成功檢查時間。只在本機執行的使用者可以略過排程。
+
+### 管理者更換通行密碼
+
+在既有 Sites 專案的伺服器端秘密設定中，將 `SITE_PASSWORD` 換成新值並重新部署，然後私下告知使用者。密碼區分大小寫。保留 `GEMINI_API_KEY`、`GEMINI_MODEL` 及 D1 的 `DB` 綁定。D1 保存工作階段摘要和分析執行紀錄，網站不建立會員資料表。通行密碼、瀏覽器 Cookie 和 Gemini 金鑰請勿提交至 Git。
+
+網站來源位於 `public_site/`。在專案根目錄執行 `node public_site/build.mjs` 組裝 Worker，再以 Sites 發布。純靜態預覽只用於管理者本機檢查。對外部署須使用 Worker，才能保護資料檔、報告下載及分析 API。
+
+## Windows 快速展示
+
+1. 安裝 Windows 版 Python 3.11 或 3.12（含 Python Launcher，本機驗收使用 3.11.5）。在專案目錄雙擊 `啟動FinSight.cmd`。首次啟動會建立專用環境並安裝套件，需要網路。若命令視窗顯示 Streamlit 的 `Email:` 提示，可直接按 Enter 繼續。
+2. 瀏覽器開啟後，在 **Dashboard** 選「隨附官方快照」。可核對 7 件公告、6 家銀行、已知罰鍰合計 NT$88,000,000。選合作金庫商業銀行後，應為 2 件、NT$18,000,000。
+3. 在 **Data Explorer** 搜尋「合作金庫」，檢視原文、開啟官方公告或下載兩筆 CSV。下載保留案件編號與來源連結。
+4. 要示範歷史資料更新與自動報告，依下節設定 MySQL。要示範 AI 文字分析，再填入自己的模型金鑰。
+
+已有 Conda 或正在使用 VS Code，可用同一個 Python 環境在專案目錄執行：
+
+```powershell
+python -m pip install -r requirements.txt
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+## 啟用 MySQL 與報告
+
+在 Windows 安裝並啟動 MySQL Server 8.x。用 MySQL Workbench 以管理帳號連線到本機，在 SQL 分頁執行以下初始化語句。將範例密碼換成自己的密碼。
+
+```sql
+CREATE DATABASE IF NOT EXISTS finsight CHARACTER SET utf8mb4;
+CREATE USER IF NOT EXISTS 'finsight'@'localhost' IDENTIFIED BY '請更換為本機專用密碼';
+GRANT CREATE, SELECT, INSERT, UPDATE ON finsight.* TO 'finsight'@'localhost';
+```
+
+在 PowerShell 執行 `Copy-Item .env.example .env`（首次設定），在 VS Code 開啟 `.env` 並填入 MYSQL_PASSWORD。資料庫主機預設 127.0.0.1、連接埠 3306。程式第一次連線會建立資料表；若已經有同名帳號，請使用該帳號現有的密碼。
+
+要生成 AI 分析，可在 [Google AI Studio](https://aistudio.google.com/apikey) 建立金鑰。將金鑰填入 GEMINI_API_KEY，將帳戶可使用且支援 generateContent 的模型 ID 填入 GEMINI_MODEL。儲存後重新啟動 Streamlit。`.env` 只供本機使用，已列入 Git 忽略規則。
+
+在 **AI Analysis Agent** 選「金管會線上 RSS」或「隨附官方快照」，按「執行 Analysis Agent」。介面會顯示新增、更新與相同筆數。再到 Dashboard 選「MySQL 歷史庫」即可看累積結果。勾選「使用 Gemini 撰寫分析」會將已算好的指標、各月彙總與三則官方案件標題和連結送給 Gemini。未勾選時產出清楚標示的統計報告。
+
+報告儲存於 `reports/latest_report.md`，可從網頁下載。模型呼叫失敗時，已成功提交的案件仍在資料庫，前一次成功報告仍可下載。修正金鑰或模型設定後可以重跑。連線錯誤請先核對 MySQL 服務、主機、埠號、帳密及資料庫名稱；官方來源暫時無法連線時，可手動選用隨附快照。
+
+### 在報告頁測試其他 Gemini 模型
+
+1. 在 **AI Analysis Agent** 勾選「使用 Gemini 撰寫分析」，展開「測試其他模型」。
+2. 點「查詢候選模型」，從 Google 回傳的清單選擇一個模型，再點「測試報告格式」。這一步會使用一次 API 請求，檢查模型能否以 JSON 回傳摘要、趨勢、法遵議題及後續研究方向。
+3. 通過後，在「本次報告模型」選取標有「已通過測試」的模型，再按「執行 Analysis Agent」生成報告。若測試逾時或達到配額限制，頁面會顯示錯誤，可繼續使用專案預設模型。
 
 ## 線上案件庫與每小時排程（v1.3）
 
@@ -16,7 +84,7 @@
 
 本機以 HTTPS 向 D1 讀取同一批已發布案件，再依官方案件編號寫入 MySQL。關機期間略過的異動會在下次成功執行時一起補上，保留本機獨有案件及未知金額。網站仍使用原本的 GitHub Actions 排程更新 D1。
 
-1. 完成[本機分析工具手冊](local-analysis.md)中的 MySQL 與 Python 設定。在自己的 Sites 專案將隨機產生的 `CASE_READ_TOKEN` 設為伺服器端秘密並重新部署。在 Windows 專案根目錄的 `.env` 填入相同的 `CASE_READ_TOKEN` 以及正式站的 HTTPS `FINSIGHT_SITE_URL`。此憑證只讀取案件，與寫入 D1 的 `CASE_SYNC_TOKEN` 分開管理。
+1. 完成本手冊「啟用 MySQL 與報告」中的 MySQL 與 Python 設定。在自己的 Sites 專案將隨機產生的 `CASE_READ_TOKEN` 設為伺服器端秘密並重新部署。在 Windows 專案根目錄的 `.env` 填入相同的 `CASE_READ_TOKEN` 以及正式站的 HTTPS `FINSIGHT_SITE_URL`。此憑證只讀取案件，與寫入 D1 的 `CASE_SYNC_TOKEN` 分開管理。
 2. 在專案目錄用 PowerShell 手動驗證 `.\env\Scripts\python.exe -m scripts.pull_cases`。再跑一次，來源資料相同時應顯示 `added=0 updated=0`。
 3. 以同一 Windows 使用者開啟系統管理員 PowerShell，執行下列安裝命令。預設使用專案內的 Windows Python；其他環境可在腳本後加 `-PythonPath "完整路徑\python.exe"`。
 
@@ -35,7 +103,7 @@ Disable-ScheduledTask -TaskName FinSight-MySQL-Sync
 
 ## 管理者發布歷史報告
 
-1. 依[本機分析工具手冊](local-analysis.md)執行 Agent。選「金管會線上 RSS」時，每次匯入嘗試都會保存台北時間、成功或失敗及成功匯入的新增／更新件數，紀錄在本機 `reports/checks.sqlite3`。模型或報告步驟失敗可獨立重試。首頁的檢查狀態反映最近一次已發布的紀錄，快照日期與裁處期間各自顯示。
+1. 依本手冊「啟用 MySQL 與報告」執行 Agent。選「金管會線上 RSS」時，每次匯入嘗試都會保存台北時間、成功或失敗及成功匯入的新增／更新件數，紀錄在本機 `reports/checks.sqlite3`。模型或報告步驟失敗可獨立重試。首頁的檢查狀態反映最近一次已發布的紀錄，快照日期與裁處期間各自顯示。
 2. 成功生成報告時，操作頁列出本次 `reports/drafts/<id>.json` 的精確路徑。草稿保存生成當下使用的案件、資料期間、件數、模型與全文。請核對罰鍰加總、日期、代表案件連結及模型摘要，再選取該份草稿發布。
 3. 在專案目錄選擇下列其中一項操作。將範例中的 `<id>` 換成畫面顯示的草稿檔名。指令會準備公開目錄 `public_site/dist/`。
 
