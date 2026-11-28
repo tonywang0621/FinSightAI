@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 import requests
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 FEED = "https://www.fsc.gov.tw/RSS/Messages?language=chinese&serno=201202290003"
 SNAPSHOT = ROOT / "data" / "fsc_snapshot.xml"
 FIELDS = ("case_id", "institution", "penalty_date", "fine_amount", "violation_type",

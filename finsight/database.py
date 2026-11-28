@@ -4,7 +4,7 @@ import os
 
 import mysql.connector
 from dotenv import load_dotenv
-from data_loader import ROOT, FIELDS
+from finsight.data_loader import ROOT, FIELDS
 
 load_dotenv(ROOT / ".env")
 

@@ -3,9 +3,9 @@ import json
 import unittest
 from unittest.mock import patch, Mock
 import xml.etree.ElementTree as ET
-from agent import commentary
-from analysis import frame, metrics
-from data_loader import SNAPSHOT, load_cases, parse_feed
+from finsight.agent import commentary
+from finsight.analysis import frame, metrics
+from finsight.data_loader import SNAPSHOT, load_cases, parse_feed
 
 
 class WorkflowTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(metrics(frame(rows))["已知罰鍰總額"], "未提供")
 
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-only", "GEMINI_MODEL": "test-model"})
-    @patch("agent.requests.post")
+    @patch("finsight.agent.requests.post")
     def test_model_response_contract(self, post):
         result = dict(summary="摘要", issues="議題", trend="趨勢", next="研究方向")
         response = Mock()

@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from publish import publish
+from scripts.publish import publish
 
 
 class PublicationTests(unittest.TestCase):

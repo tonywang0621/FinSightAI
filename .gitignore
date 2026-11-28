@@ -38,3 +38,5 @@ Desktop.ini
 /.dev.vars
 /.dev.vars.*
 !/.dev.vars.example
+
+/reports/mysql-sync.sqlite3*

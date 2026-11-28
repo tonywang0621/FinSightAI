@@ -5,3 +5,6 @@ GEMINI_API_KEY=
 GEMINI_MODEL=
 # 要從本機匯入案件時才需要，請設定獨立的隨機值
 CASE_SYNC_TOKEN=
+
+# 案件匯出的唯讀憑證
+CASE_READ_TOKEN=

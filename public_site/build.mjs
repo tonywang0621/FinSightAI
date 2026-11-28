@@ -19,6 +19,7 @@ export default {async fetch(request, env) {
   try {
     const path = new URL(request.url).pathname;
     if (path === "/api/case-sync") return await handleSync(request,env);
+    if (path === "/api/case-export") return await exportCases(request,env,seed);
     if (path === "/api/collection-health") {
       const row = await env.DB.prepare("SELECT checked_at FROM collection_runs WHERE kind='rss' ORDER BY checked_at DESC LIMIT 1").first();
       const fresh = row && Date.now()-Date.parse(row.checked_at) < 3*3600000;

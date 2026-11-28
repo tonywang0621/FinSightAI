@@ -59,3 +59,12 @@ async function readHistory(db, seed) {
     batch:version ? {label:"D1 案件歷史庫",captured_at:version.checked_at} : seed.batch,
     checks:{latest:check(latest.results[0]) || seed.checks.latest,last_success:check(success.results[0]) || seed.checks.last_success}};
 }
+
+async function exportCases(request, env, seed) {
+  if (request.method !== "GET") return fail(405,"請使用 GET。");
+  const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
+  if (!await matchesPassword(bearer?.[1],env.CASE_READ_TOKEN)) return fail(403,"案件讀取驗證失敗。");
+  const data = await readHistory(env.DB,seed);
+  if (data.version === "snapshot") return fail(503,"線上案件庫尚未初始化。");
+  return reply(200,{version:data.version,count:data.cases.length,cases:data.cases});
+}

@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from run_checks import record, summary
+from finsight.run_checks import record, summary
 
 
 class ChecksTest(unittest.TestCase):

@@ -7,10 +7,10 @@ import re
 from uuid import uuid4
 
 import requests
-from analysis import frame, metrics, money
-import run_checks
-from data_loader import ROOT, load_cases
-from database import connection, save_cases, monthly_totals, read_cases
+from finsight.analysis import frame, metrics, money
+from finsight import run_checks
+from finsight.data_loader import ROOT, load_cases
+from finsight.database import connection, save_cases, monthly_totals, read_cases
 
 REPORT = ROOT / "reports" / "latest_report.md"
 PORTAL = "https://data.gov.tw/dataset/10292"

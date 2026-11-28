@@ -11,7 +11,7 @@ test("seed, changes, rolling feed, failures, replay and stale collection", async
   for (const name of ["0002_member_reports","0003_case_history"]) {
     sql.exec(readFileSync("public_site/drizzle/" + name + ".sql","utf8"));
   }
-  const env = {CASE_SYNC_TOKEN:"sync-test",DB:{
+  const env = {CASE_SYNC_TOKEN:"sync-test",CASE_READ_TOKEN:"read-test",DB:{
     prepare(q) {
       const stmt=sql.prepare(q);
       return {params:[],bind(...params){this.params=params;return this;},
@@ -28,6 +28,15 @@ test("seed, changes, rolling feed, failures, replay and stale collection", async
   assert.equal((await sync("seed",1,rows,"bad","wrong")).status,403);
   assert.equal((await sync("rss",1,rows)).status,409);
   assert.equal((await (await sync("seed",1,rows.slice(1))).json()).added,6);
+  const exportUrl = "https://example.test/api/case-export";
+  for (const authorization of ["","Bearer sync-test","read-test"]) {
+    assert.equal((await worker.fetch(new Request(exportUrl,{headers:{Authorization:authorization}}),env)).status,403);
+  }
+  const exported = await (await worker.fetch(new Request(exportUrl,{headers:{Authorization:"Bearer read-test"}}),env)).json();
+  assert.equal(exported.version,"seed1");
+  assert.equal(exported.count,6);
+  assert.deepEqual(exported.cases.map(row=>row.case_id).sort(), rows.slice(1).map(row=>row.case_id).sort());
+  assert.equal((await sync("rss",2,rows,"read-only","read-test")).status,403);
   const changed={...rows[1],title:"修正公告"};
   const batch=[rows[0],changed];
   const first=await (await sync("rss",2,batch)).json();

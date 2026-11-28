@@ -1,6 +1,6 @@
 """儀表板與報告共用統計口徑，缺值維持為空。"""
 import pandas as pd
-from data_loader import FIELDS
+from finsight.data_loader import FIELDS
 
 
 def frame(rows):

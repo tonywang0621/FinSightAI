@@ -7,10 +7,10 @@ import plotly.express as px
 import requests
 import streamlit as st
 
-from agent import REPORT, commentary, list_models, run_agent
-from analysis import aggregate, frame, metrics
-from data_loader import load_cases
-from database import connection, read_cases
+from finsight.agent import REPORT, commentary, list_models, run_agent
+from finsight.analysis import aggregate, frame, metrics
+from finsight.data_loader import load_cases
+from finsight.database import connection, read_cases
 
 st.set_page_config(page_title="FinSight AI｜銀行裁罰分析", layout="wide")
 st.sidebar.title("FinSight AI")

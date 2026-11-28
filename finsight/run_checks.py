@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sqlite3
 
-LOG = Path(__file__).resolve().parent / "reports" / "checks.sqlite3"
+LOG = Path(__file__).resolve().parents[1] / "reports" / "checks.sqlite3"
 
 
 def record(success, counts=None, path=LOG):

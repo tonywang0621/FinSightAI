@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m pip install requests
-      - run: python3 sync_cases.py rss
+      - run: python3 -m scripts.sync_cases rss
         env:
           FINSIGHT_SITE_URL: ${{ vars.FINSIGHT_SITE_URL }}
           CASE_SYNC_TOKEN: ${{ secrets.CASE_SYNC_TOKEN }}

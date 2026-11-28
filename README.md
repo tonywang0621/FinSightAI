@@ -24,7 +24,7 @@ npm run dev
 ### 接手完整歷史案件與排程
 
 1. 若接手既有服務，由管理者登入原站並另存 `/published.json` 作為交接當天的案件備份。Git clone 只包含展示快照。訪客工作階段及私人分析報告不包含在這份案件備份中。
-2. 匯入本機時，先在 `.dev.vars` 設定自己的 `CASE_SYNC_TOKEN` 並重新啟動。另一個終端機在專案目錄使用 Python 虛擬環境安裝 `python -m pip install requests`。設定環境變數 `FINSIGHT_SITE_URL=http://localhost:8787` 與相同的 `CASE_SYNC_TOKEN`（Ubuntu 用 `export`，PowerShell 用 `$env:名稱 = "值"`）。執行 `python sync_cases.py seed --backup "/path/to/published.json"`；只需要展示資料時可改用 `python sync_cases.py snapshot`。第一次初始化後，執行 `python sync_cases.py rss` 可手動檢查官方 RSS。匯入後重新整理網站，比對件數、日期與金額。
+2. 匯入本機時，先在 `.dev.vars` 設定自己的 `CASE_SYNC_TOKEN` 並重新啟動。另一個終端機在專案目錄使用 Python 虛擬環境安裝 `python -m pip install requests`。設定環境變數 `FINSIGHT_SITE_URL=http://localhost:8787` 與相同的 `CASE_SYNC_TOKEN`（Ubuntu 用 `export`，PowerShell 用 `$env:名稱 = "值"`）。執行 `python -m scripts.sync_cases seed --backup "/path/to/published.json"`；只需要展示資料時可改用 `python -m scripts.sync_cases snapshot`。第一次初始化後，執行 `python -m scripts.sync_cases rss` 可手動檢查官方 RSS。匯入後重新整理網站，比對件數、日期與金額。
 3. 如需另建公開站，在自己的 Sites 帳號建立新專案，以其專案 ID 取代自己副本中 `public_site/.openai/hosting.json` 的原站 ID，保留 D1 綁定 `DB`。設定同名的四個伺服器環境值，再建置、發布 Worker（見下方部署說明）。把上一步的網址換成新站 HTTPS 網址及相對應的憑證，將案件備份匯入新站。正式交接原站則由既有管理者先授權。
 4. 自動排程需在接手方擁有管理權的 GitHub 儲存庫（例如 fork）啟用 Actions。在 Settings → Secrets and variables → Actions 設定 **Variable** `FINSIGHT_SITE_URL` 為自己的公開站網址，以及 **Secret** `CASE_SYNC_TOKEN` 為新站的同步憑證。先手動 Run workflow 驗證，再核對網站最近成功檢查時間。只在本機執行的使用者可以略過排程。
 
@@ -98,9 +98,30 @@ GRANT CREATE, SELECT, INSERT, UPDATE ON finsight.* TO 'finsight'@'localhost';
 
 - GitHub Actions 使用預設分支的 `.github/workflows/collect.yml`，每小時第 17 分檢查 RSS，也可在 Actions → FinSight hourly collection → Run workflow 手動補跑。排程可能延遲。公開儲存庫長期無活動時，請在 Actions 重新啟用 workflow。確認標準 runner 的免費額度、D1 用量與執行失敗通知設定。
 - 在 Sites 和 GitHub 儲存庫的 Actions secrets 設定相同的隨機 `CASE_SYNC_TOKEN`。此憑證只可呼叫案件同步端點。管理工具另需 `FINSIGHT_SITE_URL`（現有網站的 HTTPS 網址）。請透過環境注入憑證，不要寫入程式或提交至版本庫。
-- 首次切換時，在可連線至原 MySQL 的環境執行 `python sync_cases.py seed`。這會核對並合併本機歷史與已發布案件，相同編號採 MySQL 內容。比對網站件數、總額、識別碼及歷史報告連結後再開啟排程。線上查詢直接讀 D1，日常收集不依賴本機。
-- 在已登入瀏覽器中另存網站的 `/published.json` 即可備份案件。要回補備份到空庫，先套用網站資料表，再執行 `python sync_cases.py seed --backup 路徑/published.json`，核對件數與金額並補跑 RSS。若對現有庫回補，先備份及核對日期，同一識別碼會被傳入版本取代。這份備份只含案件及發布資訊。
+- 首次切換時，在可連線至原 MySQL 的環境執行 `python -m scripts.sync_cases seed`。這會核對並合併本機歷史與已發布案件，相同編號採 MySQL 內容。比對網站件數、總額、識別碼及歷史報告連結後再開啟排程。線上查詢直接讀 D1，日常收集不依賴本機。
+- 在已登入瀏覽器中另存網站的 `/published.json` 即可備份案件。要回補備份到空庫，先套用網站資料表，再執行 `python -m scripts.sync_cases seed --backup 路徑/published.json`，核對件數與金額並補跑 RSS。若對現有庫回補，先備份及核對日期，同一識別碼會被傳入版本取代。這份備份只含案件及發布資訊。
 - `/api/collection-health` 僅回覆新鮮度，最近三小時內有成功 RSS 紀錄回傳 HTTP 200，否則回傳 503。由收集流程之外的監測讀此網址即可偵測停排。匯入失敗請查 GitHub Actions 執行紀錄與通知，排除來源或憑證問題後手動補跑。
+
+## Windows 本機 MySQL 自動拉取（v1.4）
+
+本機以 HTTPS 向 D1 讀取同一批已發布案件，再依官方案件編號寫入 MySQL。關機期間略過的異動會在下次成功執行時一起補上，保留本機獨有案件及未知金額。網站仍使用原本的 GitHub Actions 排程更新 D1。
+
+1. 完成上方 MySQL 與 Python 設定。在自己的 Sites 專案將隨機產生的 `CASE_READ_TOKEN` 設為伺服器端秘密並重新部署。在 Windows 專案根目錄的 `.env` 填入相同的 `CASE_READ_TOKEN` 以及正式站的 HTTPS `FINSIGHT_SITE_URL`。此憑證只讀取案件，與寫入 D1 的 `CASE_SYNC_TOKEN` 分開管理。
+2. 在專案目錄用 PowerShell 手動驗證 `.\env\Scripts\python.exe -m scripts.pull_cases`。再跑一次，來源資料相同時應顯示 `added=0 updated=0`。
+3. 以同一 Windows 使用者開啟系統管理員 PowerShell，執行下列安裝命令。預設使用專案內的 Windows Python；其他環境可在腳本後加 `-PythonPath "完整路徑\python.exe"`。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_mysql_task.ps1
+```
+
+工作名稱為 `FinSight-MySQL-Sync`，安裝後先執行一次，此後每次開機及每小時觸發。失敗後每五分鐘重試，最多三次，之後仍可由下一次排程補跑。排程使用本機帳號及本機路徑；搬移專案後請重新安裝。執行紀錄位於 `reports/mysql-sync.sqlite3`。
+
+```powershell
+.\env\Scripts\python.exe -m scripts.pull_cases --status
+Get-ScheduledTaskInfo -TaskName FinSight-MySQL-Sync
+Start-ScheduledTask -TaskName FinSight-MySQL-Sync
+Disable-ScheduledTask -TaskName FinSight-MySQL-Sync
+```
 
 ## 管理者發布歷史報告
 
@@ -110,9 +131,9 @@ GRANT CREATE, SELECT, INSERT, UPDATE ON finsight.* TO 'finsight'@'localhost';
 
    | 目的 | 管理指令 |
    |---|---|
-   | 初次載入隨附快照和兩份既有報告 | `python publish.py bootstrap` |
-   | 發布一份核對過的草稿及對應案件 | `python publish.py draft "reports/drafts/<id>.json"` |
-   | 只同步 RSS 檢查結果，包括新增 0 或失敗 | `python publish.py status` |
+   | 初次載入隨附快照和兩份既有報告 | `python -m scripts.publish bootstrap` |
+   | 發布一份核對過的草稿及對應案件 | `python -m scripts.publish draft "reports/drafts/<id>.json"` |
+   | 只同步 RSS 檢查結果，包括新增 0 或失敗 | `python -m scripts.publish status` |
 
 4. 預覽時可執行 `python -m http.server 8000 --bind 127.0.0.1 --directory public_site/dist`，在瀏覽器開啟 `http://127.0.0.1:8000`。發布會保存獨立 HTML 與 Markdown；再次發布請連同歷史 `dist/reports/` 一起部署，維持舊報告連結。
 5. 上線採用 Sites。可在本專案對 Codex 下指令：「使用 Sites 建置 public_site/build.mjs 的 Worker，將 public_site 發布到 public_site/.openai/hosting.json 指定的既有公開站，保留舊報告網址。」部署完成後，透過公開網址核對首頁的批次與時間。本機資料庫帳密與 Gemini 金鑰僅供管理流程使用。
@@ -131,11 +152,12 @@ GRANT CREATE, SELECT, INSERT, UPDATE ON finsight.* TO 'finsight'@'localhost';
 
 | 檔案 | 主要職責 | 快速驗收 |
 |---|---|---|
-| data_loader.py | load_cases 讀取線上或快照，parse_feed 清理案件與單位 | 在快照中核對合作金庫兩案 |
-| schema.sql、database.py | 建表、交易式 save_cases、歷史查詢及 monthly_totals 月統計 | 同一快照連跑兩次，第二次新增 0 筆、相同 7 筆 |
-| analysis.py | metrics 和 aggregate 計算指標、分組及缺值口徑 | 快照平均罰鍰四捨五入為 12,571,429 元 |
+| finsight/data_loader.py | load_cases 讀取線上或快照，parse_feed 清理案件與單位 | 在快照中核對合作金庫兩案 |
+| schema.sql、finsight/database.py | 建表、交易式 save_cases、歷史查詢及 monthly_totals 月統計 | 同一快照連跑兩次，第二次新增 0 筆、相同 7 筆 |
+| finsight/analysis.py | metrics 和 aggregate 計算指標、分組及缺值口徑 | 快照平均罰鍰四捨五入為 12,571,429 元 |
+| scripts/ | 案件拉取、雲端匯入與歷史報告發布工具 | 以上方模組指令執行 |
 | app.py | Dashboard、Data Explorer 與 Agent 操作頁 | 切換機構並核對圖表和 CSV |
-| agent.py | run_agent 串接匯入、統計及報告存檔，commentary 呼叫 Gemini | 報告有生成時間、八個章節、代表案件原文連結 |
+| finsight/agent.py | run_agent 串接匯入、統計及報告存檔，commentary 呼叫 Gemini | 報告有生成時間、八個章節、代表案件原文連結 |
 | .env.example、requirements.txt | 設定範本及 Python 依賴 | 建立新環境後按上述步驟啟動 |
 
 執行 `python -m unittest discover -s tests` 可離線驗證官方快照、未知金額及日期的處理，以及 Gemini 回應格式的成功與錯誤分支。此測試的模型回應為模擬資料；實際模型品質須用自己的金鑰驗收。
