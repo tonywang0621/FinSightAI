@@ -122,7 +122,7 @@ test("自主研究只接受工作階段與問題，使用當下版本並保存�
   assert.equal(google.mock.callCount(),0);
   google.mock.mockImplementation(async (_url,req)=>{
     const body=JSON.parse(req.body);
-    if (!body.tools) return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({action:"research",reply:""})}]}}]});
+    if (!body.tools) return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({action:"research",reply:"",focus:"沒有收錄的銀行"})}]}}]});
     const messages=body.contents;
     const parts=messages.length===1 ? [{functionCall:{name:"search_cases",args:{institution:"無此銀行"}}}]
       : [{text:JSON.stringify({findings:[{text:"本庫無此銀行的案件。",sources:[]}],limitations:"限已發布資料。"})}];
@@ -149,5 +149,18 @@ test("閒聊與需要釐清的提問只回覆，重送不重複呼叫或讀取�
   assert.match(answer.guidance,/哪方面/);
   assert.deepEqual(await send(...args),answer);
   assert.equal(google.mock.callCount(),1);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session_analysis WHERE status=200").get().n,0);
+});
+
+test("研究分流不得自行補銀行，也不能把單純查詢意願當作範圍",async t=>{
+  const {send,google,sql}=setup(t);
+  for (const focus of ["查詢裁罰","合作金庫","我今天心情好 想查詢裁罰",""]) {
+    google.mock.mockImplementation(async()=>Response.json({candidates:[{content:{parts:[{
+      text:JSON.stringify({action:"research",reply:"",focus})
+    }]}}]}));
+    const result=await send(alice,[],randomUUID(),{question:"我今天心情好 想查詢裁罰"},"/api/research");
+    assert.match(result.guidance,/你想查哪方面/);
+  }
+  assert.equal(google.mock.callCount(),4);
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session_analysis WHERE status=200").get().n,0);
 });
