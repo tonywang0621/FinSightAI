@@ -93,6 +93,12 @@ async function analyze(request, env, cases, sessionId, version) {
   const researching = new URL(request.url).pathname === "/api/research";
   const question = typeof body?.question === "string" ? body.question.trim() : "";
   if (researching && (!question || question.length > 800)) return fail(400, "研究問題請填寫 1 至 800 個字。");
+  if (researching) {
+    const greeting = question.normalize("NFKC").replace(/[\s\p{P}\p{Extended_Pictographic}\uFE0F]/gu, "");
+    if (/^(?:你好|您好|哈囉|哈啰|嗨|嗨嗨|早安|午安|晚安|hello|hi|hey)(?:啊|呀|喔|哦|嗎|嗎呀)?$/iu.test(greeting)) {
+      return reply(200, { guidance: "你好！想研究哪個銀行裁罰問題？例如：合作金庫近一年有哪些內控裁罰？" });
+    }
+  }
   const ids = researching ? [] : body?.caseIds;
   if (!Array.isArray(ids) || (!researching && !ids.length) || !ids.every(s => typeof s === "string" && s.length <= 80)) {
     return fail(400, "請選取有效案件。");

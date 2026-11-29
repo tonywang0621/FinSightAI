@@ -108,10 +108,16 @@ test("自主研究只接受工作階段與問題，使用當下版本並保存�
   const {send,google,sql}=setup(t);
   const route="/api/research";
   const id=randomUUID();
-  const question={question:"沒有收錄的銀行有裁罰嗎？",version:"v2"};
+  const question={question:"你好，沒有收錄的銀行有裁罰嗎？",version:"v2"};
   const session={...alice,version:"v2"};
   assert.equal((await send(null,[],id,question,route)).status,401);
   assert.equal((await send(session,[],id,{question:" "},route)).status,400);
+  for (const greeting of ["你好", "您好！", "Hello 👋"]) {
+    const result=await send(session,[],id,{question:greeting,version:"v2"},route);
+    assert.match(result.guidance,/裁罰問題/);
+    assert.equal(result.report,undefined);
+  }
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session_analysis").get().n,0);
   assert.equal((await send(session,[],id,{...question,version:"old"},route)).status,409);
   assert.equal(google.mock.callCount(),0);
   google.mock.mockImplementation(async (_url,req)=>{

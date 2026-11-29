@@ -363,6 +363,10 @@ async function submitResearch(event) {
       return;
     }
     finishRequest(slot);
+    if (result.guidance) {
+      status.textContent = result.guidance;
+      return;
+    }
     status.textContent = "結果已加入本次登入的分析報告。";
     await refreshReports();
     if (!leaving && !byId("report-reader").open) {
