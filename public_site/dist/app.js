@@ -350,7 +350,7 @@ async function submitResearch(event) {
   if (button.disabled) return;
   const status = byId("research-status");
   button.disabled = true;
-  status.textContent = "正在查詢案件、閱讀裁處內容並核對引文…";
+  status.textContent = "正在理解你的問題。若需要查案，稍後會開啟研究報告…";
   try {
     const slot = await requestSlot(sessionId, ["research", question]);
     const id = reserveRequestId(slot);

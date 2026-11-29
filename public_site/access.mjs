@@ -103,7 +103,7 @@ export async function handleAccess(request,env,assets,rows,analyze) {
     if (!row) return accessJson({error:"找不到這份報告。"},404);
     return new Response(request.method==="HEAD"?null:row.result,{headers:{...privateHeaders,"Content-Type":"text/plain; charset=utf-8"}});
   }
-  if (typeof rows === "function" && (path === "/api/analysis" || path === "/api/research" || path === "/published.json" && read)) {
+  if (typeof rows === "function" && (path === "/api/analysis" || path === "/published.json" && read)) {
     const data = await rows();
     if (path === "/published.json") return accessJson(data);
     return analyze(request,env,data.cases,{...session,version:data.version});

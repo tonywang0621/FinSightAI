@@ -121,7 +121,9 @@ test("自主研究只接受工作階段與問題，使用當下版本並保存�
   assert.equal((await send(session,[],id,{...question,version:"old"},route)).status,409);
   assert.equal(google.mock.callCount(),0);
   google.mock.mockImplementation(async (_url,req)=>{
-    const messages=JSON.parse(req.body).contents;
+    const body=JSON.parse(req.body);
+    if (!body.tools) return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({action:"research",reply:""})}]}}]});
+    const messages=body.contents;
     const parts=messages.length===1 ? [{functionCall:{name:"search_cases",args:{institution:"無此銀行"}}}]
       : [{text:JSON.stringify({findings:[{text:"本庫無此銀行的案件。",sources:[]}],limitations:"限已發布資料。"})}];
     return Response.json({candidates:[{content:{role:"model",parts}}],usageMetadata:{totalTokenCount:10}});
@@ -131,6 +133,21 @@ test("自主研究只接受工作階段與問題，使用當下版本並保存�
   assert.match(res.report,/符合 0 件/);
   assert.deepEqual(await send(session,[],id,question,route),res);
   assert.equal((await send(session,[],id,{...question,question:"不同的問題"},route)).status,409);
-  assert.equal(google.mock.callCount(),2);
+  assert.equal(google.mock.callCount(),3);
   assert.equal(sql.prepare("SELECT total_tokens FROM session_analysis WHERE session_id=?").get(alice.sessionId).total_tokens,20);
+});
+
+test("閒聊與需要釐清的提問只回覆，重送不重複呼叫或讀取案件", async t=>{
+  const {send,google,sql}=setup(t);
+  google.mock.mockImplementation(async(_url,req)=>{
+    const body=JSON.parse(req.body);
+    assert.equal(body.tools,undefined);
+    return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({action:"reply",reply:"你想查這家銀行哪方面的裁罰？"})}]}}]});
+  });
+  const id=randomUUID(), args=[alice,[],id,{question:"那合作金庫呢？"},"/api/research"];
+  const answer=await send(...args);
+  assert.match(answer.guidance,/哪方面/);
+  assert.deepEqual(await send(...args),answer);
+  assert.equal(google.mock.callCount(),1);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session_analysis WHERE status=200").get().n,0);
 });

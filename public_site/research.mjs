@@ -292,9 +292,10 @@ export async function runResearch({
   now = new Date(),
   maxCalls = 8,
   timeoutMs = 85000,
-  fetcher = fetch
+  fetcher = fetch,
+  initialCalls = 0,
+  start = Date.now()
 }) {
-  const start = Date.now();
   const deadline = start + timeoutMs;
   const state = {
     rows,
@@ -333,7 +334,7 @@ export async function runResearch({
     '完成後輸出純 JSON：{"findings":[{"text":"直接回答問題的一項判斷","sources":[{"id":"案件編號","ref":"read_cases 中該案 passages 的 ref"}]}],"limitations":"研究範圍、未知及下一步"}。以 ref 指向最相關原句，由系統填入引文。若 passages 未涵蓋所需證據，可用 quote 取代 ref，逐字複製已讀原文。第一項直接答題。每項實質判斷須附對應原文，無命中可用空 sources。不要自行產生網址。'
   ].join("\n");
   const contents = [{ role: "user", parts: [{ text: question }] }];
-  let calls = 0,
+  let calls = initialCalls,
     findings = [],
     limitation = "",
     stop = "";
