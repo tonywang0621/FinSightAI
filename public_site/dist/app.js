@@ -310,7 +310,7 @@ async function generateReport(event) {
       // 服務端返回終態後可發起新請求；處理中則重用原識別碼。
       const unresolved = response.status === 409 || response.status === 202 ||
         (response.status >= 500 && response.status !== 502);
-      if (!unresolved) finishRequest(slot);
+      if (!unresolved || result.retryWithNewId) finishRequest(slot);
       status.textContent = result.error;
     } else {
       throw new Error("未確認請求結果");
@@ -339,6 +339,39 @@ async function openReport(file, scope) {
     if (!controller.signal.aborted) renderReport(body, markdown, allCases);
   } catch {
     if (!controller.signal.aborted) body.textContent = "無法讀取這份報告。請關閉後重新整理報告清單。";
+  }
+}
+
+async function submitResearch(event) {
+  event.preventDefault();
+  const question = byId("research-question").value.trim();
+  if (!question) return;
+  const button = byId("research-submit");
+  if (button.disabled) return;
+  const status = byId("research-status");
+  button.disabled = true;
+  status.textContent = "正在查詢案件、閱讀裁處內容並核對引文…";
+  try {
+    const slot = await requestSlot(sessionId, ["research", question]);
+    const id = reserveRequestId(slot);
+    const response = await sessionFetch("/api/research", {method:"POST",
+      headers:{"Content-Type":"application/json","Idempotency-Key":id},body:JSON.stringify({version,question})});
+    const result = await response.json();
+    if (!response.ok) {
+      if (result.retryWithNewId || (response.status !== 409 && response.status !== 503)) finishRequest(slot);
+      status.textContent = result.error || "研究暫時無法完成。";
+      return;
+    }
+    finishRequest(slot);
+    status.textContent = "結果已加入本次登入的分析報告。";
+    await refreshReports();
+    if (!leaving && !byId("report-reader").open) {
+      await openReport("/api/reports/"+id+".md", question);
+    }
+  } catch {
+    status.textContent = "連線中斷。可再次送出同一問題查詢原研究結果。";
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -446,6 +479,7 @@ async function start() {
       event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
       event.currentTarget.textContent = panel.hidden ? "展開分析區" : "收起分析區";
     });
+    byId("research-form").addEventListener("submit", submitResearch);
     byId("trial-form").addEventListener("submit", generateReport);
     byId("clear-reports").addEventListener("click", () =>
       clearReports([...listedIds], `全部清除本次登入清單中的 ${listedIds.length} 份報告？`));

@@ -1,0 +1,178 @@
+{
+  "date": "2026-11-29",
+  "model": "gemini-3.5-flash-lite",
+  "snapshot": "9cc909334dab1dc39af69b3fa7c64812768ffd09b7c2c4b748038b07a921878f",
+  "method": "七案快照，測試基準日在台北時間 2026-11-29。每題以真實 Gemini 執行；開發中的失敗或不完整回答有修正後重測。下列為逐題驗收執行的測量，不代表從未重試或每次均能通過。題目及人工基準見同目錄 research-acceptance.mjs。",
+  "results": [
+    {
+      "id": "Q1",
+      "review": "比較不同業務，兩案均有相同的稽核缺失小標。模型的研究限制曾額外提到未查詢的洗錢防制分類；查詢條件及逐案引用可核對。",
+      "cases": [
+        "202512190001",
+        "202608170002"
+      ],
+      "knownFineTotal": 18000000,
+      "partial": false,
+      "modelCalls": 7,
+      "elapsedMs": 75743,
+      "toolCalls": {
+        "search_cases": 1,
+        "read_cases": 2,
+        "case_stats": 1
+      },
+      "verifiedQuotes": 4
+    },
+    {
+      "id": "Q2",
+      "review": "1,200 萬元；停辦受理新客戶信用卡一個月，期滿仍須經認可。一次試跑遺漏後項，重跑已引用該項條件。",
+      "cases": [
+        "202608170002"
+      ],
+      "knownFineTotal": 12000000,
+      "partial": false,
+      "modelCalls": 5,
+      "elapsedMs": 14988,
+      "toolCalls": {
+        "search_cases": 1,
+        "read_cases": 1,
+        "case_stats": 1
+      },
+      "verifiedQuotes": 1
+    },
+    {
+      "id": "Q3",
+      "review": "區分 ATM／財金清算款挪用約 297 萬與罰鍰 400 萬。",
+      "cases": [
+        "202607140001"
+      ],
+      "knownFineTotal": 4000000,
+      "partial": false,
+      "modelCalls": 5,
+      "elapsedMs": 5276,
+      "toolCalls": {
+        "search_cases": 1,
+        "read_cases": 1,
+        "case_stats": 1
+      },
+      "verifiedQuotes": 3
+    },
+    {
+      "id": "Q4",
+      "review": "分辨華南客戶款項／結帳溢額及中信清算款，兩案合計 1,200 萬。",
+      "cases": [
+        "202606300001",
+        "202607140001"
+      ],
+      "knownFineTotal": 12000000,
+      "partial": false,
+      "modelCalls": 5,
+      "elapsedMs": 9383,
+      "toolCalls": {
+        "search_cases": 2,
+        "read_cases": 1,
+        "case_stats": 1
+      },
+      "verifiedQuotes": 2
+    },
+    {
+      "id": "Q5",
+      "review": "開戶、客戶持續審查及交易監控均有說明，已知罰鍰 3,200 萬。",
+      "cases": [
+        "202605180002"
+      ],
+      "knownFineTotal": 32000000,
+      "partial": false,
+      "modelCalls": 3,
+      "elapsedMs": 3770,
+      "toolCalls": {
+        "search_cases": 1,
+        "case_stats": 1,
+        "read_cases": 1
+      },
+      "verifiedQuotes": 3
+    },
+    {
+      "id": "Q6",
+      "review": "兩行各一案，合計 4,600 萬元。逐案短摘分別指向台新理專挪用與台中開戶、持續身分審查及帳戶監控，正文細節可回官方全文核對。",
+      "cases": [
+        "202605290002",
+        "202605180002"
+      ],
+      "knownFineTotal": 46000000,
+      "partial": false,
+      "modelCalls": 5,
+      "elapsedMs": 33314,
+      "toolCalls": {
+        "search_cases": 1,
+        "case_stats": 1,
+        "read_cases": 1
+      },
+      "verifiedQuotes": 4
+    },
+    {
+      "id": "Q7",
+      "review": "兩案落在 2025 年 12 月，說明現金遭竊與員工挪用差異。已知罰鍰合計 1,800 萬。",
+      "cases": [
+        "202512190001",
+        "202512310003"
+      ],
+      "knownFineTotal": 18000000,
+      "partial": false,
+      "modelCalls": 5,
+      "elapsedMs": 13093,
+      "toolCalls": {
+        "search_cases": 1,
+        "case_stats": 1,
+        "read_cases": 2
+      },
+      "verifiedQuotes": 4
+    },
+    {
+      "id": "Q8",
+      "review": "近一年查詢日期從 2025-11-29 到 2026-11-29；已收錄一案，指出受影響客戶為高齡者。",
+      "cases": [
+        "202605290002"
+      ],
+      "knownFineTotal": 14000000,
+      "partial": false,
+      "modelCalls": 3,
+      "elapsedMs": 31933,
+      "toolCalls": {
+        "search_cases": 1,
+        "case_stats": 1,
+        "read_cases": 1
+      },
+      "verifiedQuotes": 1
+    },
+    {
+      "id": "Q9",
+      "review": "快照查無第一銀行在 2026 年 2 月的紀錄，正確說明已檢索的條件及收錄日期。",
+      "cases": [],
+      "knownFineTotal": null,
+      "partial": false,
+      "modelCalls": 4,
+      "elapsedMs": 35021,
+      "toolCalls": {
+        "search_cases": 3
+      },
+      "verifiedQuotes": 0
+    },
+    {
+      "id": "Q10",
+      "review": "指出恢復業務的條件與後續核准證據不足，未編造實際復業日期。",
+      "cases": [
+        "202608170002"
+      ],
+      "knownFineTotal": 12000000,
+      "partial": false,
+      "modelCalls": 5,
+      "elapsedMs": 53445,
+      "toolCalls": {
+        "search_cases": 1,
+        "read_cases": 1,
+        "case_stats": 1
+      },
+      "verifiedQuotes": 1
+    }
+  ]
+}

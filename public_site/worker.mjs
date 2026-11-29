@@ -1,3 +1,4 @@
+import {runResearch} from "./research.mjs";
 const UUID = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 const HEADERS = {"content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff"};
 const reply = (status, data) => new Response(JSON.stringify(data), {status, headers: HEADERS});
@@ -7,9 +8,8 @@ function cached(row, selection) {
   if (row.case_ids !== selection) return fail(409, "此請求編號已用於其他案件。請重新選取案件。");
   if (row.status === 200) return reply(200, {report: row.result});
   if (row.status === 202) {
-    return fail(409, Date.now() - row.started_ms > 100000
-      ? "前次請求結果未確認，請重新產生分析。"
-      : "分析進行中，請稍後再查詢。");
+    const stale = Date.now() - row.started_ms > 100000;
+    return reply(409, {error: stale ? "前次請求結果未確認，請重新產生分析。" : "分析進行中，請稍後再查詢。", retryWithNewId:stale});
   }
   return fail(row.status, row.result);
 }
@@ -90,13 +90,17 @@ async function analyze(request, env, cases, sessionId, version) {
     if (raw.length > 64000) return fail(413, "請求過大。");
     body = JSON.parse(raw);
   } catch {return fail(400, "請求格式有誤。");}
-  const ids = body?.caseIds;
-  if (!Array.isArray(ids) || !ids.length || !ids.every(s => typeof s === "string" && s.length <= 80)) {
+  const researching = new URL(request.url).pathname === "/api/research";
+  const question = typeof body?.question === "string" ? body.question.trim() : "";
+  if (researching && (!question || question.length > 800)) return fail(400, "研究問題請填寫 1 至 800 個字。");
+  const ids = researching ? [] : body?.caseIds;
+  if (!Array.isArray(ids) || (!researching && !ids.length) || !ids.every(s => typeof s === "string" && s.length <= 80)) {
     return fail(400, "請選取有效案件。");
   }
   const db = env.DB.withSession ? env.DB.withSession("first-primary") : env.DB;
   const selected = [...new Set(ids)].sort();
-  const selection = version ? JSON.stringify([body.version,selected]) : JSON.stringify(selected);
+  const scope = researching ? ["research", body.version, question] : (version ? [body.version,selected] : selected);
+  const selection = JSON.stringify(scope);
   const lookup = db.prepare("SELECT * FROM session_analysis WHERE session_id=? AND request_id=?").bind(sessionId, requestId);
   const prior = await lookup.first();
   if (prior) return cached(prior, selection);
@@ -115,10 +119,15 @@ async function analyze(request, env, cases, sessionId, version) {
   if (!reserved.meta.changes) return cached(await lookup.first(), selection);
   let result, status = 200, model = env.GEMINI_MODEL, tokens = null;
   try {
-    const output = await generate(env, snapshot, started);
+    const output = researching
+      ? await runResearch({question,rows:cases,version,env})
+      : await generate(env, snapshot, started);
+    if (researching && !output.trace.length && output.stopReason?.startsWith("Gemini")) {
+      throw new ProviderError(output.stopReason);
+    }
     result = output.report;
-    model = output.model;
-    tokens = output.tokens;
+    model = output.model || env.GEMINI_MODEL;
+    tokens = output.tokens ?? null;
   } catch (error) {
     status = 502;
     if (error instanceof ProviderError) result = error.message;

@@ -47,6 +47,15 @@
       <div class="batch-note" id="batch"></div>
       <div class="check-note" id="checks"></div>
       <p>收錄期間依已核對的銀行案件計算；查無案件表示目前資料庫沒有符合的紀錄。</p>
+      <section class="trial" aria-labelledby="research-heading">
+        <h2 id="research-heading">自主研究</h2>
+        <form id="research-form">
+          <label for="research-question">你想研究什麼裁罰問題？</label>
+          <textarea id="research-question" maxlength="800" rows="2" required placeholder="例如：合作金庫近五年的裁罰，是否涉及相同的內控缺失？"></textarea>
+          <button id="research-submit" class="download" type="submit">開始研究</button>
+        </form>
+        <p id="research-status" role="status"></p>
+      </section>
       <section id="cases" aria-labelledby="cases-title">
         <div class="section-heading"><h2 id="cases-title">案件查詢</h2><button id="download" class="download" type="button">下載篩選結果 CSV <span aria-hidden="true">↓</span></button></div>
         <form id="filters" role="search" aria-label="篩選案件">

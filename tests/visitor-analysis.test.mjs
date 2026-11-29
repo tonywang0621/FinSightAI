@@ -31,8 +31,8 @@ function setup(t) {
     candidates: [{content: {parts: [{text: JSON.stringify({summary:"摘要",issues:"議題",limitations:"限制"})}]}}],
     modelVersion: "gemini-test-01", usageMetadata: {totalTokenCount: 42}
   }));
-  async function send(session=alice, ids=coop, id=randomUUID(), extra={}) {
-    const request = new Request("https://example.test/api/analysis", {method: "POST",
+  async function send(session=alice, ids=coop, id=randomUUID(), extra={},path="/api/analysis") {
+    const request = new Request("https://example.test"+path, {method: "POST",
       headers: {"content-type":"application/json","Idempotency-Key":id},
       body: JSON.stringify({caseIds:ids, ...extra})});
     const response = await handleAnalysis(request,env,cases,session);
@@ -102,4 +102,29 @@ test("provider quota and timeout are distinct, failures persisted and safe to re
   assert.deepEqual(await send(alice,coop,next),timeout);
   assert.equal(google.mock.callCount(),2);
   assert.equal(sql.prepare("SELECT COUNT(*) AS total FROM session_analysis WHERE status=502").get().total,2);
+});
+
+test("自主研究只接受工作階段與問題，使用當下版本並保存同一請求的結果",async t=>{
+  const {send,google,sql}=setup(t);
+  const route="/api/research";
+  const id=randomUUID();
+  const question={question:"沒有收錄的銀行有裁罰嗎？",version:"v2"};
+  const session={...alice,version:"v2"};
+  assert.equal((await send(null,[],id,question,route)).status,401);
+  assert.equal((await send(session,[],id,{question:" "},route)).status,400);
+  assert.equal((await send(session,[],id,{...question,version:"old"},route)).status,409);
+  assert.equal(google.mock.callCount(),0);
+  google.mock.mockImplementation(async (_url,req)=>{
+    const messages=JSON.parse(req.body).contents;
+    const parts=messages.length===1 ? [{functionCall:{name:"search_cases",args:{institution:"無此銀行"}}}]
+      : [{text:JSON.stringify({findings:[{text:"本庫無此銀行的案件。",sources:[]}],limitations:"限已發布資料。"})}];
+    return Response.json({candidates:[{content:{role:"model",parts}}],usageMetadata:{totalTokenCount:10}});
+  });
+  const res=await send(session,[],id,question,route);
+  assert.equal(res.status,200);
+  assert.match(res.report,/符合 0 件/);
+  assert.deepEqual(await send(session,[],id,question,route),res);
+  assert.equal((await send(session,[],id,{...question,question:"不同的問題"},route)).status,409);
+  assert.equal(google.mock.callCount(),2);
+  assert.equal(sql.prepare("SELECT total_tokens FROM session_analysis WHERE session_id=?").get(alice.sessionId).total_tokens,20);
 });

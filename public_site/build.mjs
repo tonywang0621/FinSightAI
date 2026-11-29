@@ -10,6 +10,7 @@ const assets = {};
 for (const name of names) assets["/" + name] = await readFile(new URL(name, base), "utf8");
 
 const source = await readFile(new URL("./worker.mjs", import.meta.url), "utf8");
+const research = await readFile(new URL("./research.mjs", import.meta.url), "utf8");
 const access = await readFile(new URL("./access.mjs", import.meta.url), "utf8");
 const history = await readFile(new URL("./history.mjs", import.meta.url), "utf8");
 const routes = `
@@ -30,4 +31,6 @@ export default {async fetch(request, env) {
   catch { return Response.json({error:"服務暫時無法完成請求，請稍後重試。"},{status:503,headers:{"Cache-Control":"private, no-store"}}); }
 }};`;
 await mkdir(new URL("server/", base), {recursive:true});
-await writeFile(new URL("server/index.js", base), source + "\n" + access + "\n" + history + "\n" + routes);
+// Sites publishes one Worker module. Inline the same research implementation used by the tests.
+const worker = source.replace(/^import\s*\{\s*runResearch\s*\}\s*from\s*["']\.\/research\.mjs["'];?\s*$/m, () => research.trimEnd());
+await writeFile(new URL("server/index.js", base), [worker, access, history, routes].join("\n"));
