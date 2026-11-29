@@ -23,9 +23,9 @@
 - **⚖️ 比較同業**　用 Gemini 對照所選案件的違規行為、罰鍰與裁處理由，看出同屬「內部控制」的案件，各自是哪個業務環節出了問題。
 - **📑 留下研究依據**　下載分析報告供投資會議討論，或把篩選結果匯出為 CSV，放進自己的銀行追蹤表。需要核對細節時，每筆案件都能回到金管會公告。
 
-下圖以合作金庫為例，示範從篩選案件、勾選比較，到閱讀分析報告的完整流程。
+下方動圖以合作金庫為例。前半段示範在「自主研究」輸入問題、按下「開始研究」並閱讀附有原文引文的報告。後半段示範自行篩選案件、勾選比較並交給 Gemini 分析。為方便觀看，動圖已剪短研究等待時間。
 
-[![FinSight AI 操作示範：搜尋合作金庫、設定日期、選取案件並閱讀 Gemini 分析報告](docs/images/case-search-and-analysis.gif)](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)
+[![FinSight AI 操作示範：輸入自主研究問題並閱讀裁處引文，接著依銀行與日期篩選案件並分析](docs/images/case-search-and-analysis.gif)](https://finsight-tw-bank-cases.sacred-oak-4453.chatgpt.site)
 
 [閱讀合作金庫裁罰分析範例](docs/cooperative-bank-analysis.pdf) · [查看網站全頁截圖](docs/images/bank-case-comparison.png)
 
